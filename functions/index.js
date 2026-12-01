@@ -507,6 +507,7 @@ exports.unsubscribeNewsletter = functions.https.onRequest(async (req, res) => {
   }
 })
 
-// ─── COURSE CERTIFICATES FROM THE MEDWEB APP ──────────────────────────────────
-// POST target for the app's Vercel function; see appCertificateBridge.js.
-exports.receiveAppCertificate = require('./appCertificateBridge').receiveAppCertificate
+// Course certificates from the MEDWEB app are now received by the
+// /api/receive-app-certificate Vercel route (api/receive-app-certificate.js)
+// instead of a Cloud Function — this project is on the Spark/free Firebase
+// plan, which can't deploy Cloud Functions.
