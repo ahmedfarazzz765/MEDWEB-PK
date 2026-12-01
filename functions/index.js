@@ -506,3 +506,7 @@ exports.unsubscribeNewsletter = functions.https.onRequest(async (req, res) => {
     res.status(500).send(renderUnsubscribePage('Something went wrong. Please try again later.', false))
   }
 })
+
+// ─── COURSE CERTIFICATES FROM THE MEDWEB APP ──────────────────────────────────
+// POST target for the app's Vercel function; see appCertificateBridge.js.
+exports.receiveAppCertificate = require('./appCertificateBridge').receiveAppCertificate
