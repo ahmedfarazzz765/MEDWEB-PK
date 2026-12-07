@@ -1,19 +1,24 @@
 import { useEffect, useState } from 'react'
-import { Vote, Save, CheckCircle, Plus, Trash2, ImageOff } from 'lucide-react'
+import { Vote, Save, CheckCircle, ImageOff, Upload, X, Image as ImageIcon } from 'lucide-react'
 import FormField, { inputCls } from '../components/FormField'
 import AdminButton from '../components/AdminButton'
 import useAdminPermissions from '../hooks/useAdminPermissions'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
 import { ambConfigService, ambBallotService, activityLogService } from '../../firebase/services'
+import { resizeImageToDataUrl } from '../../lib/imageResize'
+import { AMB_ROLES } from '../../constants/ambassadorForms'
 
 // docs/ambassador-spec.md, "Admin panel" #4 — all `ambConfig/election`
 // fields (applications/voting window, the 3 WhatsApp groups, results
 // toggle, electionId) plus the "Clear non-winner ballot photos" action.
+// `roleThumbs` isn't in the spec text itself but lives on the same doc —
+// one 16:9 landing-page thumbnail (data URL, same no-Storage approach as
+// the applicant photo upload) per role key A–G.
 const emptyConfig = () => ({
   applicationsOpen: '', applicationsClose: '', votingStart: '', votingEnd: '',
   whatsappGroups: [{ label: '', link: '' }, { label: '', link: '' }, { label: '', link: '' }],
-  resultsPublished: false, electionId: '',
+  resultsPublished: false, electionId: '', roleThumbs: {},
 })
 
 // `datetime-local` inputs need "YYYY-MM-DDTHH:mm"; config stores plain ISO
@@ -37,6 +42,8 @@ export default function AdminAmbElectionSettings() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [clearing, setClearing] = useState(false)
+  const [thumbBusy, setThumbBusy] = useState({})
+  const [thumbError, setThumbError] = useState({})
 
   useEffect(() => {
     ambConfigService.get().then(cfg => {
@@ -49,6 +56,7 @@ export default function AdminAmbElectionSettings() {
           votingStart: toLocalInput(cfg.votingStart),
           votingEnd: toLocalInput(cfg.votingEnd),
           whatsappGroups: (cfg.whatsappGroups && cfg.whatsappGroups.length === 3) ? cfg.whatsappGroups : emptyConfig().whatsappGroups,
+          roleThumbs: cfg.roleThumbs || {},
         })
       }
     }).finally(() => setLoading(false))
@@ -60,6 +68,30 @@ export default function AdminAmbElectionSettings() {
     groups[i] = { ...groups[i], [k]: v }
     return { ...prev, whatsappGroups: groups }
   })
+
+  async function handleThumbFile(roleKey, file) {
+    setThumbError(prev => ({ ...prev, [roleKey]: '' }))
+    setThumbBusy(prev => ({ ...prev, [roleKey]: true }))
+    try {
+      // 16:9 landing-page card thumbnails — bigger than the 512px
+      // applicant-photo default, since these are shown full-width on the
+      // card, but still a plain data URL (Spark plan, no Storage).
+      const dataUrl = await resizeImageToDataUrl(file, { maxDim: 800, quality: 0.82, maxBytes: 300 * 1024 })
+      setConfig(prev => ({ ...prev, roleThumbs: { ...prev.roleThumbs, [roleKey]: dataUrl } }))
+    } catch (e) {
+      setThumbError(prev => ({ ...prev, [roleKey]: e?.message || 'Could not process that image.' }))
+    } finally {
+      setThumbBusy(prev => ({ ...prev, [roleKey]: false }))
+    }
+  }
+
+  function removeThumb(roleKey) {
+    setConfig(prev => {
+      const roleThumbs = { ...prev.roleThumbs }
+      delete roleThumbs[roleKey]
+      return { ...prev, roleThumbs }
+    })
+  }
 
   const handleSave = async () => {
     setSaving(true); setSaved(false)
@@ -131,6 +163,43 @@ export default function AdminAmbElectionSettings() {
                 <input className={inputCls} value={g.link} onChange={e => setGroupField(i, 'link', e.target.value)} placeholder="https://chat.whatsapp.com/..." />
               </div>
             ))}
+          </div>
+        </FormField>
+
+        <FormField label="Landing page thumbnails (A–G)">
+          <p className="text-xs text-gray-400 mb-2 -mt-1">16:9 image shown on each role card at /ambassador. Leave empty for a brand-gradient placeholder.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {AMB_ROLES.map(role => {
+              const src = config.roleThumbs?.[role.key]
+              const busy = !!thumbBusy[role.key]
+              return (
+                <div key={role.key} className="border border-gray-200 rounded-xl p-3 flex items-center gap-3">
+                  <div className="w-24 h-14 rounded-lg overflow-hidden shrink-0 bg-amb-navy flex items-center justify-center">
+                    {src
+                      ? <img src={src} alt={role.title} className="w-full h-full object-cover" />
+                      : <ImageIcon size={18} className="text-white/50" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-gray-700 truncate">Form {role.key} — {role.title}</p>
+                    {thumbError[role.key] && <p className="text-[11px] text-red-500">{thumbError[role.key]}</p>}
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amb-navy bg-amb-gold/15 border border-amb-gold/40 rounded-lg px-2.5 py-1.5 cursor-pointer hover:bg-amb-gold/25 transition-colors">
+                        <Upload size={12} /> {busy ? 'Processing…' : src ? 'Replace' : 'Upload'}
+                        <input
+                          type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={busy}
+                          onChange={e => e.target.files?.[0] && handleThumbFile(role.key, e.target.files[0])}
+                        />
+                      </label>
+                      {src && (
+                        <button type="button" onClick={() => removeThumb(role.key)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-500 hover:text-red-600">
+                          <X size={12} /> Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </FormField>
 

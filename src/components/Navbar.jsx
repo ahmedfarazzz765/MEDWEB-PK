@@ -13,7 +13,7 @@ const DEFAULTS = {
     { label: 'Home', href: '/' },
     { label: 'Courses', href: '/courses' },
     { label: 'Webinars', href: '/webinars' },
-    { label: 'Ambassador Program', href: '#ambassadors' },
+    { label: 'Ambassador Program', href: '/ambassador' },
     { label: 'Team', href: '/team' },
     { label: 'Certificates', href: '#certificates' },
     { label: 'Blog', href: '/blog' },
@@ -46,11 +46,13 @@ export default function Navbar() {
   // Older saved site-settings (or the admin's own nav-links editor default)
   // may not include the Team link — guarantee it always shows regardless.
   const navLinks = useMemo(() => {
-    if (rawNavLinks.some(l => l.href === '/team')) return rawNavLinks
+    // Ambassador Programme 2027 lives at /ambassador (saved nav settings still hold the old '#ambassadors' anchor)
+    const links = rawNavLinks.map(l => (l.href === '#ambassadors' ? { ...l, href: '/ambassador' } : l))
+    if (links.some(l => l.href === '/team')) return links
     const teamLink = { label: 'Team', href: '/team' }
-    const blogIdx = rawNavLinks.findIndex(l => l.label === 'Blog')
-    const insertAt = blogIdx !== -1 ? blogIdx : rawNavLinks.length
-    return [...rawNavLinks.slice(0, insertAt), teamLink, ...rawNavLinks.slice(insertAt)]
+    const blogIdx = links.findIndex(l => l.label === 'Blog')
+    const insertAt = blogIdx !== -1 ? blogIdx : links.length
+    return [...links.slice(0, insertAt), teamLink, ...links.slice(insertAt)]
   }, [rawNavLinks])
 
   const handleLinkClick = (e, href) => {
