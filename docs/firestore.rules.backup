@@ -1,0 +1,218 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/adminUsers/$(request.auth.token.email));
+    }
+    // Webinars — public read, admin write
+    match /webinars/{docId} {
+      allow read:       if true;
+      allow write:      if isAdmin();
+    }
+    // Webinar Registrations — anyone can register & read (ambassador's
+    // own referred registrations are already covered by this public read;
+    // client filters by referredByUid == auth.uid)
+    match /webinarRegistrations/{docId} {
+      allow read, write: if true;
+    }
+    // Courses — public read, admin write
+    match /courses/{docId} {
+      allow read:       if true;
+      allow write:      if isAdmin();
+    }
+    // Blog Posts — public read, admin write
+    match /blogPosts/{docId} {
+      allow read:       if true;
+      allow write:      if isAdmin();
+    }
+    // Ambassadors — public read, admin write; the newly-authenticated
+    // invitee can claim their own doc by setting ONLY authUid/hasLogin/
+    // referralCode (points/rank stay admin- or system-controlled)
+    match /ambassadors/{docId} {
+      allow read:   if true;
+      allow write:  if isAdmin();
+      allow update: if request.auth != null
+                    && resource.data.email == request.auth.token.email
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['authUid', 'hasLogin', 'referralCode', 'updatedAt']);
+    }
+    // Ambassador Invites — public read (unauthenticated invitee looks up
+    // token by its id), only admin creates, only the invited email can
+    // flip `claimed` from false to true (nothing else)
+    match /ambassadorInvites/{token} {
+      allow read:   if true;
+      allow create: if isAdmin();
+      allow update: if request.auth != null
+                    && request.auth.token.email == resource.data.email
+                    && resource.data.claimed == false
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['claimed', 'claimedAt', 'updatedAt']);
+    }
+    // Advisory Board — public read, admin write
+    match /advisory/{docId} {
+      allow read:       if true;
+      allow write:      if isAdmin();
+    }
+    // Team — public read, admin write
+    match /team/{docId} {
+      allow read:       if true;
+      allow write:      if isAdmin();
+    }
+    // Team Category Cards — public read, admin write
+    match /teamCategories/{docId} {
+      allow read:       if true;
+      allow write:      if isAdmin();
+    }
+    // Announcements — public read, admin write
+    match /announcements/{docId} {
+      allow read:       if true;
+      allow write:      if isAdmin();
+    }
+    // Medical News — public read, admin write
+    match /news/{docId} {
+      allow read:       if true;
+      allow write:      if isAdmin();
+    }
+    // Certificates — public read (for verification); anyone can CREATE
+    // (needed because certificates are generated client-side from the
+    // student's own unauthenticated browser right after they submit
+    // feedback); only admin can update/delete existing records
+    match /certificates/{docId} {
+      allow read:           if true;
+      allow create:         if true;
+      allow update, delete: if isAdmin();
+    }
+    // Testimonials — public read, anyone can submit
+    match /testimonials/{docId} {
+      allow read:       if true;
+      allow write:      if true;
+    }
+    // Pending Testimonials — admin-only queue (YouTube-fetched comments
+    // and unapproved items awaiting Approve/Reject)
+    match /pendingTestimonials/{docId} {
+      allow read, write: if isAdmin();
+    }
+    // Forms (Form Builder schemas) — public read so users can fill them, admin write
+    match /forms/{docId} {
+      allow read:       if true;
+      allow write:      if isAdmin();
+    }
+    // Form Submissions — anyone can submit; admin reads/manages
+    match /formSubmissions/{docId} {
+      allow read:           if isAdmin();
+      allow create:         if true;
+      allow update, delete: if isAdmin();
+    }
+    // Student Database — keyed by lowercased email; public read (needed by
+    // the public /portfolio/:slug page's getBySlug lookup) and public write
+    // (registration/feedback forms upsert their own record anonymously)
+    match /studentDatabase/{docId} {
+      allow read, write: if true;
+    }
+    // Settings — public read, admin write (write covers create+update+delete)
+    // Covers settings/ambassadorRanks via this wildcard — no separate rule needed
+    match /settings/{docId} {
+      allow read:       if true;
+      allow write:      if isAdmin();
+    }
+    // Newsletter signups — public create-only; unauthenticated unsubscribe
+    // allowed but ONLY for the unsubscribed/unsubscribedAt fields; admin
+    // can list/manage everything else
+    match /newsletterSubscribers/{docId} {
+      allow create: if request.auth == null
+                    && docId == request.resource.data.email
+                    && request.resource.data.keys().hasOnly(['email', 'subscribedAt', 'createdAt', 'updatedAt'])
+                    && request.resource.data.email is string;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unsubscribed', 'unsubscribedAt']);
+      allow get, delete: if false;
+      allow list: if isAdmin();
+    }
+    // Admin Invites — public read (so an unauthenticated invitee can look
+    // up their token), only a signed-in admin can create one, and only
+    // the invited email itself can claim/update it
+    match /adminInvites/{token} {
+      allow read: if true;
+      allow create: if isAdmin();
+      allow update: if request.auth != null && request.auth.token.email == resource.data.email;
+    }
+    // Admin Users — an admin record can only be created by the account
+    // matching its own email (i.e. right after that person signs
+    // themselves up via a claimed invite link)
+    match /adminUsers/{email} {
+      allow read: if isAdmin();
+      allow create: if request.auth != null && request.auth.token.email == request.resource.data.email;
+      allow update, delete: if isAdmin();
+    }
+    // Courses — public may ONLY bump enrollmentSeq by exactly 1 (enrollment ID counter)
+    match /courses/{docId} {
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enrollmentSeq'])
+                    && request.resource.data.enrollmentSeq == resource.data.get('enrollmentSeq', 0) + 1;
+    }
+    // Course/Workshop Enrollments — public create only (always Pending); admin reads/approves
+    match /courseEnrollments/{docId} {
+      function courseDoc() {
+        return get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data;
+      }
+      function regOpen(c) {
+        return c.get('registrationClosesAtMs', 0) == 0
+          || request.time.toMillis() < c.get('registrationClosesAtMs', 0);
+      }
+      // Prices may be saved as number or numeric string
+      function num(x) {
+        return x is number ? x
+          : ((x is string && x.matches('^[0-9]+([.][0-9]+)?$')) ? float(x) : 0);
+      }
+      function discountActive(c) {
+        return num(c.get('discountPrice', '')) > 0
+          && request.time.toMillis() < c.get('discountEndsAtMs', 0);
+      }
+      function priceOk(c) {
+        return c.get('type', '') != 'Paid'
+          || (discountActive(c) && request.resource.data.amountDue == num(c.get('discountPrice', '')))
+          || (!discountActive(c) && request.resource.data.amountDue == num(c.get('originalPrice', c.get('fee', 0))));
+      }
+      // Pending only; server time decides early-bird price and closing date
+      allow create: if request.resource.data.status == 'Pending'
+                    && request.resource.data.courseId is string
+                    && request.resource.data.email is string
+                    && exists(/databases/$(database)/documents/courses/$(request.resource.data.courseId))
+                    && regOpen(courseDoc())
+                    && priceOk(courseDoc());
+      allow read, update, delete: if isAdmin();
+    }
+    // Enrollment duplicate markers (courseId__email) — no personal data beyond the key
+    match /courseEnrollmentKeys/{keyId} {
+      allow get: if true;
+      allow create: if request.resource.data.keys().hasOnly(['courseId', 'createdAt']);
+      allow list, update, delete: if isAdmin();
+    }
+    // Course joining links (Google Meet) — admin only
+    match /courseJoiningLinks/{docId} {
+      allow read, write: if isAdmin();
+    }
+    // Blog Categories — public read, admin write
+    match /blogCategories/{docId} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+    // Custom fonts — admin only
+    match /customFonts/{id} {
+      allow read, write: if isAdmin();
+    }
+    // Admin activity log — admins read/create, no edits
+    match /activityLog/{id} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+    // Public site cache (single aggregated doc) — public read, admin write
+    match /public/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // Block everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

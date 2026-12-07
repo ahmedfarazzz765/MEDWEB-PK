@@ -18,6 +18,10 @@ export default {
         // literal hex everywhere.
         'admin-navy': '#0A1B3D',
         'admin-bg': '#F7F9FC',
+        // Ambassador Programme brand accents (docs/ambassador-spec.md).
+        'amb-navy': '#0A1B3D',
+        'amb-green': '#64AC37',
+        'amb-gold': '#C9A94E',
       },
       fontFamily: {
         poppins: ['Poppins', 'sans-serif'],

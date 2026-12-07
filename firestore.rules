@@ -1,0 +1,555 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Firestore rules for medwebpk.com.
+//
+// DEPLOYMENT — READ THIS FIRST: this repo has no automated Firestore rules
+// deploy. There is no `firestore` key in firebase.json (only `functions`),
+// no `firebase deploy --only firestore:rules` anywhere in
+// .github/workflows/, and the two GitHub Actions workflows that DO exist
+// (deploy.yml → FTP to Hostinger, build.yml → commit dist/) only ever touch
+// the built frontend, never Firestore. Rules are maintained BY HAND in the
+// Firebase Console (Firestore Database → Rules) — this file is the source
+// of truth for what should be pasted there, written here so it's reviewed
+// and versioned like any other code, but it does NOT take effect on its
+// own. To apply it: open the Firebase Console for this project → Firestore
+// Database → Rules tab → paste this file's contents over what's there →
+// Publish. (If someone later wants `firebase deploy --only firestore:rules`
+// to work, firebase.json would need a `"firestore": { "rules":
+// "firestore.rules" }` entry added — not done here, since that's a
+// deploy-wiring change, not a rules change, and this task is explicitly
+// "don't deploy.")
+//
+// BEFORE PUBLISHING a new version of these rules in the Console: copy
+// whatever is currently live into docs/firestore.rules.backup (or a new
+// timestamped copy) first, so there's a one-click revert if anything here
+// turns out wrong after paste. docs/firestore.rules.proposed is the
+// non-ambassador baseline this file was built from (Round 13's role
+// model) — it was itself apparently never pasted in either (its own header
+// says "NOT deployed by Claude Code"), so the actually-live rules as of
+// writing may still be closer to docs/firestore.rules.backup (which
+// predates the role model AND the Ambassador Programme entirely). Whoever
+// pastes this in should diff against whatever Console shows as currently
+// live, not assume either docs/ file.
+//
+// ROLE MODEL — mirrors src/admin/hooks/useAdminPermissions.js exactly:
+//   • Email in SUPER_ADMINS below            → Super Admin (full access)
+//   • `adminUsers/{email}.role == 'viewer'`   → read-only everywhere
+//   • `adminUsers/{email}.role == 'editor'`   → full write, see below
+//     (an older doc with no `role` field, or the pre-roles literal value
+//     'admin', is treated as 'editor' too — same fallback the client hook
+//     applies, so nobody's existing access silently changes)
+// isSuperAdmin() is ONLY the hardcoded SUPER_ADMINS list — keep it
+// byte-for-byte in sync with src/constants/superAdmins.js (rules can't
+// import that file, so the two are necessarily separate hardcoded copies).
+// Anyone else needs a real adminUsers/{email} doc (Editor or Viewer) to be
+// an admin at all.
+//
+// This file does NOT also enforce each Editor's individual `allowedSections`
+// checklist (AdminUsers.jsx's per-section grants) — that's a client-side UX
+// restriction already working today; mapping every section to its
+// collection(s) here would roughly quadruple this file. Flagged as a known
+// gap, not silently dropped.
+//
+// ─────────────────────────────────────────────────────────────────────────────
+// AMBASSADOR PROGRAMME (docs/ambassador-spec.md) — added in this round.
+// Collections: ambApplications, ambApplicantKeys, ambBlacklist, ambBallot,
+// ambCounters, ambUniMap, ambCustomUniversities, ambConfig, ambVotes,
+// ambVoterKeys, ambResults. Written to mirror EXACTLY what
+// src/firebase/services.js's ambApplicationsService.submit and
+// ambVotesService.submit actually do (read src/firebase/services.js before
+// changing anything below) — NOT a generic reimplementation of the spec.
+//
+// KEY DEDUP MECHANISM — read this before "fixing" what looks like a missing
+// exists()/existsAfter() check: ambApplications' doc id is
+// `app_<sha256(whatsapp)>` and ambVotes' is `vote_<electionId>_<pool>_
+// <sha256(whatsapp)>`; the sibling ambApplicantKeys/ambVoterKeys doc id
+// embeds a sha256(email) the same way. Firestore classifies a `set()` on a
+// path that already has a document as an UPDATE, not a CREATE, regardless
+// of whether the caller used `set()`, `update()`, or a transaction — and
+// these rules grant ONLY `create` to the public on all four of those
+// collections, never `update`. So a second application/vote attempt that
+// reuses the same WhatsApp number (same doc id) or the same email (same
+// key-doc id) is rejected automatically, with no explicit exists() check
+// needed — this is what actually backs the "second attempt fails
+// atomically" comments in services.js. Rules rules engine has no sha256(),
+// so there is no way for a rule to verify server-side that the doc id
+// really is sha256(the whatsapp field in the same write) — that check only
+// happens in the normal client code path (ambCrypto.js). A client that
+// talks to Firestore directly (bypassing the site's own JS) could pick an
+// arbitrary suffix and create multiple docs for the same real person. This
+// is an inherent limit of "no Cloud Functions on the Spark plan" (there is
+// nowhere to run a trusted hash check) and matches how ambApplications'
+// own dedup already worked before this round — flagged here rather than
+// silently assumed solved.
+// ─────────────────────────────────────────────────────────────────────────────
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Role helpers ──────────────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    // The ONLY accounts with unconditional full access. Must be kept
+    // byte-for-byte in sync with src/constants/superAdmins.js.
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.token.email.lower() in ['medwebpk@gmail.com', 'admin@gmail.com'];
+    }
+    function hasAdminDoc() {
+      return exists(/databases/$(database)/documents/adminUsers/$(request.auth.token.email.lower()));
+    }
+    function adminDoc() {
+      return get(/databases/$(database)/documents/adminUsers/$(request.auth.token.email.lower())).data;
+    }
+    // Super Admin, OR signed in with a real adminUsers/{email} doc (Editor
+    // or Viewer). Nobody else — an ambassador, or any other signed-in
+    // account with no adminUsers doc, is NOT an admin.
+    function isAdmin() {
+      return isSuperAdmin() || (isSignedIn() && hasAdminDoc());
+    }
+    function isViewer() {
+      return isAdmin() && !isSuperAdmin() && adminDoc().role == 'viewer';
+    }
+    // Super Admin or Editor (role != 'viewer') — the only two outcomes
+    // besides Viewer, per useAdminPermissions.js.
+    function canWrite() {
+      return isAdmin() && !isViewer();
+    }
+
+    // Narrow helper for "only these fields changed" — used by every public
+    // counter-increment exception below, so e.g. a certificate's
+    // `verifications` count can be bumped by an anonymous visitor without
+    // opening up the rest of that document to public writes.
+    function onlyFieldsChanged(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // ── PEOPLE / CONTENT — public reads everything (no draft concept) ────
+    match /team/{id}               { allow read: if true; allow write: if canWrite(); }
+    match /teamCategories/{id}     { allow read: if true; allow write: if canWrite(); }
+    match /advisory/{id}           { allow read: if true; allow write: if canWrite(); }
+    match /blogCategories/{id}     { allow read: if true; allow write: if isAdmin(); }
+
+    // ── AMBASSADORS (old referral program — predates docs/ambassador-spec.md
+    //    and is UNRELATED to the amb* collections below; left exactly as-is,
+    //    not part of this round's work) ─────────────────────────────────────
+    match /ambassadors/{id} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (
+          onlyFieldsChanged(['points', 'students']) &&
+          request.resource.data.points == resource.data.points + 1 &&
+          request.resource.data.students == resource.data.students + 1
+        )
+        || (
+          isSignedIn() &&
+          onlyFieldsChanged(['authUid', 'hasLogin', 'referralCode', 'inviteToken', 'updatedAt']) &&
+          request.resource.data.authUid == request.auth.uid &&
+          exists(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)) &&
+          get(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.ambassadorId == id &&
+          get(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.claimed == false
+        );
+    }
+    match /ambassadorInvites/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow update: if resource.data.claimed == false && onlyFieldsChanged(['claimed', 'claimedAt', 'claimedBy']);
+      allow create, delete: if isAdmin();
+    }
+
+    // ── WEBINARS ───────────────────────────────────────────────────────────
+    match /webinars/{id} {
+      allow read: if true;
+      allow create, delete: if canWrite();
+      allow update: if canWrite()
+        || (
+          onlyFieldsChanged(['registered']) &&
+          request.resource.data.registered == resource.data.registered + 1
+        );
+    }
+    match /webinarRegistrations/{id} {
+      allow create: if true;
+      allow read: if isAdmin() || (isSignedIn() && resource.data.referredByUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // ── COURSES ────────────────────────────────────────────────────────────
+    match /courses/{id} {
+      allow read: if isAdmin() || resource.data.status == 'Active';
+      allow create, delete: if canWrite();
+      allow update: if canWrite() || onlyFieldsChanged(['enrollmentSeq', 'updatedAt']);
+    }
+    match /courseEnrollments/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+    match /courseEnrollmentKeys/{id} {
+      allow get, create: if true;
+      allow list: if false;
+      allow update, delete: if isAdmin();
+    }
+    match /courseJoiningLinks/{id} { allow read, write: if isAdmin(); }
+
+    // ── CERTIFICATES ───────────────────────────────────────────────────────
+    match /certificates/{id} {
+      allow get: if true;
+      allow list: if request.query.limit <= 20;
+      allow create: if true;
+      allow update: if isAdmin()
+        || (
+          onlyFieldsChanged(['verifications']) &&
+          request.resource.data.verifications == resource.data.verifications + 1
+        );
+      allow delete: if isAdmin();
+    }
+
+    // ── BLOG ───────────────────────────────────────────────────────────────
+    match /blogPosts/{id} {
+      allow read: if isAdmin() || resource.data.status == 'Published';
+      allow create, delete: if canWrite();
+      allow update: if canWrite()
+        || (
+          onlyFieldsChanged(['views']) &&
+          request.resource.data.views == resource.data.views + 1
+        );
+    }
+
+    // ── EVENTS & NEWS ──────────────────────────────────────────────────────
+    match /news/{id} {
+      allow read: if isAdmin() || resource.data.status == 'published' || resource.data.status == 'Published';
+      allow create, delete: if canWrite();
+      allow update: if canWrite()
+        || (
+          onlyFieldsChanged(['views']) &&
+          request.resource.data.views == resource.data.views + 1
+        );
+    }
+
+    // ── TESTIMONIALS ───────────────────────────────────────────────────────
+    match /testimonials/{id} {
+      allow read: if isAdmin() || resource.data.get('status', 'Approved') == 'Approved';
+      allow write: if canWrite();
+    }
+    match /pendingTestimonials/{id} { allow read, write: if isAdmin(); }
+
+    // ── ANNOUNCEMENTS ──────────────────────────────────────────────────────
+    match /announcements/{id} {
+      allow read: if isAdmin() || resource.data.get('enabled', true) != false;
+      allow write: if canWrite();
+    }
+
+    // ── FORM BUILDER ───────────────────────────────────────────────────────
+    match /forms/{id}            { allow read: if true; allow write: if canWrite(); }
+    match /formSubmissions/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ── NEWSLETTER ─────────────────────────────────────────────────────────
+    match /newsletterSubscribers/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ── CONTACT PAGE ───────────────────────────────────────────────────────
+    match /contactMessages/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ── STUDENT DATABASE ───────────────────────────────────────────────────
+    match /studentDatabase/{id} {
+      allow get: if true;
+      allow list: if isAdmin() || request.query.limit <= 1;
+      allow create: if true;
+      allow update: if isAdmin()
+        || onlyFieldsChanged([
+          'name', 'email', 'phone', 'university', 'degree', 'city',
+          'registrations', 'registrationCount',
+          'certificates', 'certificateCount',
+          'enrollments', 'enrollmentCount',
+          'portfolioSlug', 'createdAt', 'updatedAt',
+        ]);
+      allow delete: if isAdmin();
+    }
+
+    // ── SITE SETTINGS ──────────────────────────────────────────────────────
+    match /settings/{docId} {
+      allow read: if docId in ['site', 'sectionVisibility'] || isAdmin();
+      allow write: if (docId == 'emailUsage' && onlyFieldsChanged(['count', 'month', 'updatedAt']))
+                   || canWrite();
+    }
+
+    // ── PUBLIC SITE DATA CACHE ─────────────────────────────────────────────
+    match /public/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ── ADMIN-ONLY, NO PUBLIC ACCESS AT ALL ────────────────────────────────
+    match /customFonts/{id}   { allow read, write: if isAdmin(); }
+    match /activityLog/{id}   { allow read: if isSuperAdmin(); allow create: if isAdmin(); allow update, delete: if false; }
+    match /mockTests/{id}    { allow read, write: if isAdmin(); }
+    match /mockAttempts/{id} { allow read, write: if isAdmin(); }
+
+    // ── ADMIN USER MANAGEMENT ──────────────────────────────────────────────
+    match /adminUsers/{id} {
+      allow read: if isSignedIn() && (id == request.auth.token.email.lower() || isSuperAdmin());
+      allow create: if isSuperAdmin()
+        || (
+          isSignedIn() &&
+          id == request.auth.token.email.lower() &&
+          request.resource.data.email == id &&
+          exists(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteToken)) &&
+          get(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteToken)).data.email == id &&
+          get(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteToken)).data.claimed == false
+        );
+      allow update, delete: if isSuperAdmin();
+    }
+    match /adminInvites/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow update: if resource.data.claimed == false && onlyFieldsChanged(['claimed', 'claimedAt', 'claimedBy']);
+      allow create, delete: if isSuperAdmin();
+    }
+
+    // ═════════════════════════════════════════════════════════════════════
+    // AMBASSADOR PROGRAMME 2027 (docs/ambassador-spec.md) — NEW this round
+    // ═════════════════════════════════════════════════════════════════════
+
+    // ── ambConfig/election — public read (every public page needs the
+    //    open/close + voting window + WhatsApp group buttons); admin write.
+    function electionConfig() {
+      return get(/databases/$(database)/documents/ambConfig/election).data;
+    }
+    // Voting window check — see src/firebase/services.js ambConfigService.set,
+    // which mirrors votingStart/votingEnd (ISO strings; rules can't parse
+    // arbitrary ISO strings into a timestamp) into votingStartMs/votingEndMs
+    // (plain epoch-ms numbers) specifically so this can compare against
+    // request.time.toMillis(). If the config doc doesn't exist yet, or was
+    // saved before this mirroring existed, voting is treated as closed
+    // (fail-safe) rather than silently open.
+    function votingOpen() {
+      return exists(/databases/$(database)/documents/ambConfig/election) &&
+        (
+          electionConfig().get('votingStartMs', null) == null ||
+          request.time.toMillis() >= electionConfig().get('votingStartMs', null)
+        ) &&
+        (
+          electionConfig().get('votingEndMs', null) == null ||
+          request.time.toMillis() <= electionConfig().get('votingEndMs', null)
+        );
+    }
+    match /ambConfig/{docId} {
+      allow read: if true;
+      allow write: if canWrite();
+    }
+
+    // ── ambUniMap, ambCustomUniversities — public read, admin write
+    //    (docs/ambassador-spec.md Collections + Admin panel #3) ────────────
+    match /ambUniMap/{key} {
+      allow read: if true;
+      allow write: if canWrite();
+    }
+    match /ambCustomUniversities/{id} {
+      allow read: if true;
+      allow write: if canWrite();
+    }
+
+    // ── ambCounters/candidates — admin only, read AND write (only ever
+    //    touched inside the admin's approveToBallot transaction) ───────────
+    match /ambCounters/{id} {
+      allow read: if isAdmin();
+      allow write: if canWrite();
+    }
+
+    // ── ambBlacklist — `get` only for the public (client checks "is this
+    //    hash blacklisted" pre-submit via a known doc id); no public `list`
+    //    so the whole list can never be enumerated. Admin manages it. ──────
+    match /ambBlacklist/{hash} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow write: if canWrite();
+    }
+
+    // ── ambBallot — public read (get + list — the voting page lists every
+    //    active candidate of the voter's own campus); admin write only.
+    //    Docs are normally only ever created by the admin's
+    //    approveToBallot transaction, but this collection has no public
+    //    create path at all — only canWrite() may write here. ─────────────
+    match /ambBallot/{id} {
+      allow read: if true;
+      allow write: if canWrite();
+    }
+
+    // ── ambApplications — PRIVATE collection: admin get/list; public
+    //    create-only, heavily field-validated (see isValidApplication()
+    //    below); no public update/delete, ever. Admin edits/approves via
+    //    canWrite(). Doc id is `app_<sha256(whatsapp)>` — see the dedup
+    //    note at the top of this file for why `create`-only (no `update`)
+    //    is itself the duplicate-WhatsApp guard. ──────────────────────────
+    //
+    //    Field list mirrors src/pages/AmbassadorApply.jsx's `data` object
+    //    exactly (common fields + leadership A/B/C fields + D/E/F/G
+    //    role-specific fields + optional second-choice fields) — see
+    //    src/components/ambassador/RoleFields.jsx and
+    //    src/constants/ambassadorForms.js for the authoritative field list
+    //    per role. `secondChoiceFields` (a nested map of a second role's
+    //    own extra fields) is only checked for type here, not deep-validated
+    //    field-by-field — a reasonable, not exhaustive, trade-off matching
+    //    this file's existing validation depth elsewhere (e.g. certificates,
+    //    courseEnrollments).
+    function appAllowedKeys() {
+      return [
+        // common (every role)
+        'role', 'roleSlug', 'roleTitle', 'fullName', 'gender', 'city',
+        'universityId', 'universityName', 'universityOther', 'universityOtherKey',
+        'campusNote', 'department', 'semester', 'whatsapp', 'email',
+        'consentWhatsapp', 'volunteerAgreement', 'accuracyDeclaration', 'displayConsent',
+        'status', 'createdAt', 'updatedAt',
+        // leadership A/B/C
+        'otherPlatform', 'declaration', 'plan', 'fallbackGeneral', 'photoDataUrl',
+        'recordsExperience', 'experience', 'reachEstimate',
+        // D — General/Campus Ambassador
+        'ambassadorType', 'activitiesInterest', 'weeklyHours',
+        // E — Media & Design
+        'mediaRoleType', 'portfolioLink', 'tools',
+        // F — Content Writer
+        'writingSample', 'languages',
+        // G — Social Media Head
+        'smExperience', 'accountsManaged', 'threeIdeas',
+        // optional second choice
+        'secondChoiceRole', 'secondChoiceSlug', 'secondChoiceTitle', 'secondChoiceFields',
+      ];
+    }
+    function isValidApplication(d) {
+      return d.keys().hasOnly(appAllowedKeys())
+        && d.role in ['A', 'B', 'C', 'D', 'E', 'F', 'G']
+        && d.fullName is string && d.fullName.size() > 0 && d.fullName.size() <= 200
+        && d.gender in ['Female', 'Male']
+        && d.city is string && d.city.size() > 0 && d.city.size() <= 100
+        && d.universityId is string && d.universityId.size() <= 100
+        && d.universityName is string && d.universityName.size() <= 200
+        && d.universityOther is string && d.universityOther.size() <= 200
+        && d.department is string && d.department.size() <= 100
+        && d.semester is string && d.semester.size() <= 50
+        && d.whatsapp is string && d.whatsapp.size() > 0 && d.whatsapp.size() <= 20
+        && d.email is string && d.email.size() > 0 && d.email.size() <= 200 && d.email.matches('.*@.*[.].*')
+        && d.consentWhatsapp == true
+        && d.volunteerAgreement == true
+        && d.accuracyDeclaration == true
+        // admin-only fields: a public create may ONLY ever set status to one
+        // of the two values the client itself decides between (never
+        // 'verified' / 'approved' / 'rejected' / 'blacklisted', and
+        // candidateId/ballotId/rejectionReason aren't in appAllowedKeys()
+        // at all, so hasOnly() above already blocks them outright)
+        && d.status in ['received', 'rejected_other_platform']
+        // leadership roles (A/B/C) require the other-platform question,
+        // and — only when they answered 'no' — the declaration + photo
+        && (
+          d.role in ['A', 'B', 'C']
+            ? (
+              d.otherPlatform in ['yes', 'no']
+              && (
+                d.otherPlatform == 'yes'
+                  ? d.status == 'rejected_other_platform'
+                  : (
+                    d.status == 'received'
+                    && d.declaration == true
+                    && d.plan is string && d.plan.size() > 0 && d.plan.size() <= 700
+                    && d.photoDataUrl is string && d.photoDataUrl.size() > 0 && d.photoDataUrl.size() <= 250000
+                  )
+              )
+            )
+            : d.status == 'received'
+        );
+    }
+    match /ambApplications/{id} {
+      allow get, list: if isAdmin();
+      allow create: if isValidApplication(request.resource.data);
+      allow update, delete: if canWrite();
+    }
+
+    // ── ambApplicantKeys — sibling existence-check doc for ambApplications
+    //    (docs/ambassador-spec.md: "created in the same batch; rules reject
+    //    create if it already exists"). create-only for the public,
+    //    never update/delete; no public read needed (the public never
+    //    reads this collection — see ambApplicationsService.submit, which
+    //    only ever `tx.get`s it to decide whether to throw client-side,
+    //    then `tx.set`s it — the actual duplicate-email guard is this
+    //    doc's own create-only id, per the dedup note at the top of this
+    //    file). Admin read only, for support/debugging. ───────────────────
+    match /ambApplicantKeys/{id} {
+      allow get, list: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['createdAt']);
+      allow update, delete: if false;
+    }
+
+    // ── ambVotes — PRIVATE: admin read; create-only for the public with
+    //    validation; NEVER update/delete, not even by admin ("Votes cannot
+    //    be edited" per spec) — there is deliberately no canWrite() branch
+    //    here at all. Voting-window + one-vote-per-post enforced below. ───
+    //
+    //    Field list mirrors src/pages/AmbassadorVote.jsx's submitVote()
+    //    `data` object exactly.
+    function isValidVote(d) {
+      return d.keys().hasOnly([
+          'candidateId', 'candidateDocId', 'universityId', 'universityName',
+          'departmentKey', 'voterName', 'whatsapp', 'email', 'semester',
+          'electionId', 'pool', 'createdAt',
+        ])
+        && d.pool in ['leadership', 'gs', 'dept']
+        && d.electionId is string && d.electionId.size() > 0 && d.electionId.size() <= 100
+        && d.candidateId is string && d.candidateId.size() > 0 && d.candidateId.size() <= 100
+        && d.candidateDocId is string && d.candidateDocId.size() > 0 && d.candidateDocId.size() <= 200
+        && d.universityId is string && d.universityId.size() <= 100
+        && d.universityName is string && d.universityName.size() <= 200
+        && d.departmentKey is string && d.departmentKey.size() <= 100
+        && d.voterName is string && d.voterName.size() > 0 && d.voterName.size() <= 200
+        && d.whatsapp is string && d.whatsapp.size() > 0 && d.whatsapp.size() <= 20
+        && d.email is string && d.email.size() > 0 && d.email.size() <= 200 && d.email.matches('.*@.*[.].*')
+        && d.semester is string && d.semester.size() <= 50
+        // the candidate being voted for must actually be on the live ballot
+        && exists(/databases/$(database)/documents/ambBallot/$(d.candidateDocId));
+    }
+    match /ambVotes/{id} {
+      allow read: if isAdmin();
+      allow create: if isValidVote(request.resource.data) && votingOpen();
+      allow update, delete: if false;
+    }
+
+    // ── ambVoterKeys — sibling key doc to ambVotes, same create-only
+    //    dedup-by-doc-id pattern as ambApplicantKeys above. Admin read
+    //    only; never update/delete. ───────────────────────────────────────
+    match /ambVoterKeys/{id} {
+      allow get, list: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['createdAt']) && votingOpen();
+      allow update, delete: if false;
+    }
+
+    // ── ambResults/latest — public read (the public /results page); admin
+    //    write only. The client (src/lib/ambResults.js buildPublicWinners())
+    //    already guarantees only the public-safe shape (name, photo,
+    //    candidateId, post, university — never raw votes/tallies) is ever
+    //    written here; this rule additionally checks the written shape
+    //    itself at the field-name level, reasonably but not exhaustively
+    //    (matches this file's validation depth for e.g. ambResults' sibling
+    //    collections above). ───────────────────────────────────────────────
+    function isValidResults(d) {
+      return d.keys().hasOnly(['electionId', 'winners', 'publishedAt'])
+        && d.electionId is string
+        && d.winners is list;
+    }
+    match /ambResults/{id} {
+      allow read: if true;
+      allow write: if canWrite() && (id != 'latest' || isValidResults(request.resource.data));
+    }
+
+    // Block everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

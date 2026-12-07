@@ -26,6 +26,10 @@ const CertificatePage       = lazy(() => import('./pages/CertificatePage'))
 const PortfolioPage         = lazy(() => import('./pages/PortfolioPage'))
 const CourseDetailPage      = lazy(() => import('./pages/CourseDetailPage'))
 const AmbassadorProfilePage = lazy(() => import('./pages/AmbassadorProfilePage'))
+const AmbassadorLanding     = lazy(() => import('./pages/AmbassadorLanding'))
+const AmbassadorApply       = lazy(() => import('./pages/AmbassadorApply'))
+const AmbassadorVote        = lazy(() => import('./pages/AmbassadorVote'))
+const AmbassadorResults     = lazy(() => import('./pages/AmbassadorResults'))
 const BlogPostPage          = lazy(() => import('./pages/BlogPostPage'))
 const AnnouncementPage      = lazy(() => import('./pages/AnnouncementPage'))
 const AnnouncementsListPage = lazy(() => import('./pages/AnnouncementsListPage'))
@@ -142,6 +146,13 @@ function App() {
         <Route path="/admin"                  element={<RequireAuth><AdminPanel /></RequireAuth>} />
         {import.meta.env.DEV && <Route path="/admin/__preview" element={<AdminPreview />} />}
         <Route path="/admin/*"                element={<RequireAuth><AdminPanel /></RequireAuth>} />
+        {/* MEDWEB 2027 Ambassador Programme (docs/ambassador-spec.md) — new
+            application wizard, unrelated to the referral-program routes
+            below (which predate it and must keep working unchanged). */}
+        <Route path="/ambassador"             element={<AmbassadorLanding />} />
+        <Route path="/ambassador/apply/:slug" element={<AmbassadorApply />} />
+        <Route path="/vote"                   element={<AmbassadorVote />} />
+        <Route path="/ambassador/results"     element={<AmbassadorResults />} />
         <Route path="/ambassador/invite/:token" element={<AmbassadorAcceptInvite />} />
         <Route path="/ambassador/login"       element={<AmbassadorLogin />} />
         <Route path="/ambassador/dashboard"   element={<RequireAmbassadorAuth><AmbassadorDashboard /></RequireAmbassadorAuth>} />

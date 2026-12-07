@@ -1,0 +1,2125 @@
+[
+{
+"id": "abasyn-university",
+"name": "Abasyn University",
+"sortName": "Abasyn University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "abbottabad-university-of-science-and-technology-aust",
+"name": "Abbottabad University of Science and Technology (AUST)",
+"sortName": "Abbottabad University of Science and Technology (AUST)",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "abdul-wali-khan-university",
+"name": "Abdul Wali Khan University",
+"sortName": "Abdul Wali Khan University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "adam-institute-of-social-management-science-aisms-karachi",
+"name": "Adam Institute of Social & Management Science (AISMS), Karachi",
+"sortName": "Adam Institute of Social & Management Science (AISMS), Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "aga-khan-university",
+"name": "Aga Khan University",
+"sortName": "Aga Khan University",
+"province": "Sindh",
+"aliases": [
+"AKU"
+]
+},
+{
+"id": "air-university",
+"name": "Air University",
+"sortName": "Air University",
+"province": "ICT",
+"aliases": [
+"AU"
+]
+},
+{
+"id": "al-ghazali-university",
+"name": "Al-Ghazali University",
+"sortName": "Al-Ghazali University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "al-hamd-islamic-university",
+"name": "Al-Hamd Islamic University",
+"sortName": "Al-Hamd Islamic University",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "al-karam-international-institute-bhera",
+"name": "Al-Karam International Institute, Bhera",
+"sortName": "Al-Karam International Institute, Bhera",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "al-kawthar-university-karachi",
+"name": "Al-Kawthar University, Karachi",
+"sortName": "Al-Kawthar University, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "al-khair-university",
+"name": "Al-Khair University",
+"sortName": "Al-Khair University",
+"province": "AJK",
+"aliases": []
+},
+{
+"id": "ali-bin-usman-institute-multan",
+"name": "Ali Bin Usman Institute, Multan",
+"sortName": "Ali Bin Usman Institute, Multan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "ali-institute-of-education",
+"name": "Ali Institute of Education",
+"sortName": "Ali Institute of Education",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "allama-iqbal-open-university",
+"name": "Allama Iqbal Open University",
+"sortName": "Allama Iqbal Open University",
+"province": "ICT",
+"aliases": [
+"AIOU"
+]
+},
+{
+"id": "aror-university-of-art-architecture-design-and-heritage-sukkur",
+"name": "Aror University of Art, Architecture, Design and Heritage, Sukkur",
+"sortName": "Aror University of Art, Architecture, Design and Heritage, Sukkur",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "the-azad-jammu-kashmir-university-of-bhimber",
+"name": "The Azad Jammu & Kashmir University of Bhimber",
+"sortName": "Azad Jammu & Kashmir University of Bhimber",
+"province": "AJK",
+"aliases": []
+},
+{
+"id": "baba-guru-nanak-university-nankana-sahib",
+"name": "Baba Guru Nanak University, Nankana Sahib",
+"sortName": "Baba Guru Nanak University, Nankana Sahib",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "bacha-khan-university",
+"name": "Bacha Khan University",
+"sortName": "Bacha Khan University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "bahauddin-zakariya-university",
+"name": "Bahauddin Zakariya University",
+"sortName": "Bahauddin Zakariya University",
+"province": "Punjab",
+"aliases": [
+"BZU"
+]
+},
+{
+"id": "bahria-university",
+"name": "Bahria University",
+"sortName": "Bahria University",
+"province": "ICT",
+"aliases": [
+"BU"
+]
+},
+{
+"id": "balochistan-university-of-engineering-technology",
+"name": "Balochistan University of Engineering & Technology",
+"sortName": "Balochistan University of Engineering & Technology",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "balochistan-university-of-information-technology-engineering-management-sciences-buitems",
+"name": "Balochistan University of Information Technology, Engineering & Management Sciences (BUITEMS)",
+"sortName": "Balochistan University of Information Technology, Engineering & Management Sciences (BUITEMS)",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "baqai-medical-university",
+"name": "Baqai Medical University",
+"sortName": "Baqai Medical University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "beaconhouse-national-university",
+"name": "Beaconhouse National University",
+"sortName": "Beaconhouse National University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "begum-nustrat-bhutto-women-university-sukkur",
+"name": "Begum Nustrat Bhutto Women University, Sukkur",
+"sortName": "Begum Nustrat Bhutto Women University, Sukkur",
+"province": "Sindh",
+"aliases": [
+"Begum Nusrat Bhutto Women University"
+]
+},
+{
+"id": "benazir-bhutto-shaheed-university-lyari",
+"name": "Benazir Bhutto Shaheed University Lyari",
+"sortName": "Benazir Bhutto Shaheed University Lyari",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "benazir-bhutto-shaheed-university-of-technology-skill-development-khairpur-mirs",
+"name": "Benazir Bhutto Shaheed University of Technology & Skill Development, Khairpur Mirs",
+"sortName": "Benazir Bhutto Shaheed University of Technology & Skill Development, Khairpur Mirs",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "the-bolan-university-of-medical-and-health-sciences-quetta",
+"name": "The Bolan University of Medical and Health Sciences, Quetta",
+"sortName": "Bolan University of Medical and Health Sciences, Quetta",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "brains-institute-peshawar",
+"name": "Brains Institute Peshawar",
+"sortName": "Brains Institute Peshawar",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "capital-university-of-science-technology",
+"name": "Capital University of Science & Technology",
+"sortName": "Capital University of Science & Technology",
+"province": "ICT",
+"aliases": []
+},
+{
+"id": "cecos-university-of-information-technology-emerging-sciences",
+"name": "CECOS University of Information Technology & Emerging Sciences",
+"sortName": "CECOS University of Information Technology & Emerging Sciences",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "chenab-university-of-science-technology-rahim-yar-khan",
+"name": "Chenab University of Science & Technology, Rahim Yar Khan",
+"sortName": "Chenab University of Science & Technology, Rahim Yar Khan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "cholistan-university-of-veterinary-and-animal-sciences-bahawalpur",
+"name": "Cholistan University of Veterinary and Animal Sciences, Bahawalpur",
+"sortName": "Cholistan University of Veterinary and Animal Sciences, Bahawalpur",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "city-university-of-science-and-information-technology",
+"name": "City University of Science and Information Technology",
+"sortName": "City University of Science and Information Technology",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "commecs-institute-of-business-emerging-sciences",
+"name": "Commecs Institute of Business & Emerging Sciences",
+"sortName": "Commecs Institute of Business & Emerging Sciences",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "comsats-university-islamabad",
+"name": "COMSATS University, Islamabad",
+"sortName": "COMSATS University, Islamabad",
+"province": "ICT",
+"aliases": [
+"CUI",
+"COMSATS",
+"CIIT"
+]
+},
+{
+"id": "dadabhoy-institute-of-higher-education",
+"name": "Dadabhoy Institute of Higher Education",
+"sortName": "Dadabhoy Institute of Higher Education",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "dar-ul-madina-international-university-islamabad",
+"name": "Dar-ul-Madina International University, Islamabad",
+"sortName": "Dar-ul-Madina International University, Islamabad",
+"province": "ICT",
+"aliases": []
+},
+{
+"id": "dawood-university-of-engineering-technology",
+"name": "Dawood University of Engineering & Technology",
+"sortName": "Dawood University of Engineering & Technology",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "denning-institute-of-technology-and-entrepreneurship-karachi",
+"name": "Denning Institute of Technology and Entrepreneurship, Karachi",
+"sortName": "Denning Institute of Technology and Entrepreneurship, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "dha-suffa-university",
+"name": "DHA Suffa University",
+"sortName": "DHA Suffa University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "dow-university-of-health-sciences",
+"name": "DOW University of Health Sciences",
+"sortName": "DOW University of Health Sciences",
+"province": "Sindh",
+"aliases": [
+"DUHS",
+"Dow Medical"
+]
+},
+{
+"id": "emaan-institute-of-management-sciences-karachi",
+"name": "Emaan Institute of Management & Sciences, Karachi",
+"sortName": "Emaan Institute of Management & Sciences, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "emerson-university-multan",
+"name": "Emerson University, Multan",
+"sortName": "Emerson University, Multan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "faisalabad-medical-university-faisalabad",
+"name": "Faisalabad Medical University, Faisalabad",
+"sortName": "Faisalabad Medical University, Faisalabad",
+"province": "Punjab",
+"aliases": [
+"FMU"
+]
+},
+{
+"id": "fatima-jinnah-medical-university-lahore",
+"name": "Fatima Jinnah Medical University, Lahore",
+"sortName": "Fatima Jinnah Medical University, Lahore",
+"province": "Punjab",
+"aliases": [
+"FJMU"
+]
+},
+{
+"id": "fatima-jinnah-women-university-rawalpindi",
+"name": "Fatima Jinnah Women University, Rawalpindi",
+"sortName": "Fatima Jinnah Women University, Rawalpindi",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "federal-urdu-university-of-arts-sciences-technology",
+"name": "Federal Urdu University of Arts, Sciences & Technology",
+"sortName": "Federal Urdu University of Arts, Sciences & Technology",
+"province": "ICT",
+"aliases": []
+},
+{
+"id": "forman-christian-college",
+"name": "Forman Christian College",
+"sortName": "Forman Christian College",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "foundation-university",
+"name": "Foundation University",
+"sortName": "Foundation University",
+"province": "ICT",
+"aliases": []
+},
+{
+"id": "gambat-institute-of-medical-sciences",
+"name": "Gambat Institute of Medical Sciences",
+"sortName": "Gambat Institute of Medical Sciences",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "gandhara-university",
+"name": "Gandhara University",
+"sortName": "Gandhara University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "the-ganj-shakar-university-pakpattan",
+"name": "The Ganj Shakar University, Pakpattan",
+"sortName": "Ganj Shakar University, Pakpattan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "ghazi-national-institute-of-engineering-and-sciences-dera-ghazi-khan",
+"name": "Ghazi National Institute of Engineering and Sciences, Dera Ghazi Khan",
+"sortName": "Ghazi National Institute of Engineering and Sciences, Dera Ghazi Khan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "ghazi-university-dera-ghazi-khan",
+"name": "Ghazi University, Dera Ghazi Khan",
+"sortName": "Ghazi University, Dera Ghazi Khan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "ghulam-ishaq-khan-institute-of-engineering-sciences-technology",
+"name": "Ghulam Ishaq Khan Institute of Engineering Sciences & Technology",
+"sortName": "Ghulam Ishaq Khan Institute of Engineering Sciences & Technology",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "gift-university",
+"name": "GIFT University",
+"sortName": "GIFT University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "gomal-university",
+"name": "Gomal University",
+"sortName": "Gomal University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "government-college-for-women-university-sialkot",
+"name": "Government College for Women University, Sialkot",
+"sortName": "Government College for Women University, Sialkot",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "government-college-university-faisalabad",
+"name": "Government College University, Faisalabad",
+"sortName": "Government College University, Faisalabad",
+"province": "Punjab",
+"aliases": [
+"GCUF"
+]
+},
+{
+"id": "government-college-university-hyderabad",
+"name": "Government College University, Hyderabad",
+"sortName": "Government College University, Hyderabad",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "government-college-university-lahore",
+"name": "Government College University, Lahore",
+"sortName": "Government College University, Lahore",
+"province": "Punjab",
+"aliases": [
+"GCU",
+"GCU Lahore"
+]
+},
+{
+"id": "government-college-women-university-faisalabad",
+"name": "Government College Women University, Faisalabad",
+"sortName": "Government College Women University, Faisalabad",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "government-sadiq-college-women-university",
+"name": "Government Sadiq College Women University",
+"sortName": "Government Sadiq College Women University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "grand-asian-university-sialkot",
+"name": "Grand Asian University, Sialkot",
+"sortName": "Grand Asian University, Sialkot",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "the-green-international-university-lahore",
+"name": "The Green International University, Lahore",
+"sortName": "Green International University, Lahore",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "greenwich-university",
+"name": "Greenwich University",
+"sortName": "Greenwich University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "habib-university",
+"name": "Habib University",
+"sortName": "Habib University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "hajvery-university",
+"name": "Hajvery University",
+"sortName": "Hajvery University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "hamdard-university",
+"name": "Hamdard University",
+"sortName": "Hamdard University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "hands-institute-of-development-studies-karachi",
+"name": "Hands-Institute of Development Studies, Karachi",
+"sortName": "Hands-Institute of Development Studies, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "hazara-university",
+"name": "Hazara University",
+"sortName": "Hazara University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "health-services-academy-hsa-islamabad",
+"name": "Health Services Academy (HSA), Islamabad",
+"sortName": "Health Services Academy (HSA), Islamabad",
+"province": "ICT",
+"aliases": [
+"HSA"
+]
+},
+{
+"id": "hitec-university",
+"name": "HITEC University",
+"sortName": "HITEC University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "hyderabad-institute-for-technology-management-sciences",
+"name": "Hyderabad Institute for Technology & Management Sciences",
+"sortName": "Hyderabad Institute for Technology & Management Sciences",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "ibadat-international-university-islamabad",
+"name": "Ibadat International University, Islamabad",
+"sortName": "Ibadat International University, Islamabad",
+"province": "ICT",
+"aliases": [
+"IIUI Ibadat",
+"Ibadat"
+]
+},
+{
+"id": "ibn-e-sina-university-mirpurkhas",
+"name": "Ibn-e-Sina University, Mirpurkhas",
+"sortName": "Ibn-e-Sina University, Mirpurkhas",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "ilma-university",
+"name": "ILMA University",
+"sortName": "ILMA University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "imperial-college-of-business-studies",
+"name": "Imperial College of Business Studies",
+"sortName": "Imperial College of Business Studies",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "indus-university",
+"name": "Indus University",
+"sortName": "Indus University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "indus-valley-school-of-art-architecture",
+"name": "Indus Valley School of Art & Architecture",
+"sortName": "Indus Valley School of Art & Architecture",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "information-technology-university-of-the-punjab",
+"name": "Information Technology University of the Punjab",
+"sortName": "Information Technology University of the Punjab",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "institute-for-art-and-culture",
+"name": "Institute for Art and Culture",
+"sortName": "Institute for Art and Culture",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "institute-of-business-administration",
+"name": "Institute of Business Administration",
+"sortName": "Institute of Business Administration",
+"province": "Sindh",
+"aliases": [
+"IBA Karachi",
+"IBA"
+]
+},
+{
+"id": "institute-of-business-management",
+"name": "Institute of Business Management",
+"sortName": "Institute of Business Management",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "institute-of-management-science",
+"name": "Institute of Management Science",
+"sortName": "Institute of Management Science",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "institute-of-management-sciences",
+"name": "Institute of Management Sciences",
+"sortName": "Institute of Management Sciences",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "institute-of-space-technology",
+"name": "Institute of Space Technology",
+"sortName": "Institute of Space Technology",
+"province": "ICT",
+"aliases": [
+"IST"
+]
+},
+{
+"id": "international-institute-of-science-arts-and-technology-gujranwala",
+"name": "International Institute of Science, Arts and Technology, Gujranwala",
+"sortName": "International Institute of Science, Arts and Technology, Gujranwala",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "international-islamic-university",
+"name": "International Islamic University",
+"sortName": "International Islamic University",
+"province": "ICT",
+"aliases": [
+"IIUI",
+"IIU",
+"IIUI Islamabad"
+]
+},
+{
+"id": "iqra-national-university",
+"name": "Iqra National University",
+"sortName": "Iqra National University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "iqra-university",
+"name": "Iqra University",
+"sortName": "Iqra University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "islamabad-university-of-health-sciences-and-emerging-technologies-iuht-islamabad",
+"name": "Islamabad University of Health Sciences and Emerging Technologies (IUHT), Islamabad",
+"sortName": "Islamabad University of Health Sciences and Emerging Technologies (IUHT), Islamabad",
+"province": "ICT",
+"aliases": [
+"IUHT"
+]
+},
+{
+"id": "islamia-college-peshawar",
+"name": "Islamia College Peshawar",
+"sortName": "Islamia College Peshawar",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "islamia-university",
+"name": "Islamia University",
+"sortName": "Islamia University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "isra-university",
+"name": "Isra University",
+"sortName": "Isra University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "jinnah-sindh-medical-university",
+"name": "Jinnah Sindh Medical University",
+"sortName": "Jinnah Sindh Medical University",
+"province": "Sindh",
+"aliases": [
+"JSMU"
+]
+},
+{
+"id": "jinnah-university-for-women",
+"name": "Jinnah University for Women",
+"sortName": "Jinnah University for Women",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "kalam-bibi-international-women-institute-bannu",
+"name": "Kalam Bibi International Women Institute, Bannu",
+"sortName": "Kalam Bibi International Women Institute, Bannu",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "karachi-institute-of-economics-technology",
+"name": "Karachi Institute of Economics & Technology",
+"sortName": "Karachi Institute of Economics & Technology",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "karachi-institute-of-technology-and-entrepreneurship-kite-karachi",
+"name": "Karachi Institute of Technology and Entrepreneurship (KITE), Karachi",
+"sortName": "Karachi Institute of Technology and Entrepreneurship (KITE), Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "karachi-metropolitan-university-karachi",
+"name": "Karachi Metropolitan University, Karachi",
+"sortName": "Karachi Metropolitan University, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "karachi-school-of-business-and-leadership",
+"name": "Karachi School of Business and Leadership",
+"sortName": "Karachi School of Business and Leadership",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "karakurum-international-university",
+"name": "Karakurum International University",
+"sortName": "Karakurum International University",
+"province": "GB",
+"aliases": [
+"Karakoram International University",
+"KIU"
+]
+},
+{
+"id": "kasb-institute-of-technology",
+"name": "KASB Institute of Technology",
+"sortName": "KASB Institute of Technology",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "khawaja-freed-university-of-engineering-information-technology-rahim-yar-khan",
+"name": "Khawaja Freed University of Engineering & Information Technology, Rahim Yar Khan",
+"sortName": "Khawaja Freed University of Engineering & Information Technology, Rahim Yar Khan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "khushal-khan-khattak-university",
+"name": "Khushal Khan Khattak University",
+"sortName": "Khushal Khan Khattak University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "khyber-medical-university",
+"name": "Khyber Medical University",
+"sortName": "Khyber Medical University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": [
+"KMU"
+]
+},
+{
+"id": "king-edward-medical-university",
+"name": "King Edward Medical University",
+"sortName": "King Edward Medical University",
+"province": "Punjab",
+"aliases": [
+"KEMU",
+"King Edward"
+]
+},
+{
+"id": "kinnaird-college-for-women",
+"name": "Kinnaird College for Women",
+"sortName": "Kinnaird College for Women",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "kohat-university-of-science-and-technology",
+"name": "Kohat University of Science and Technology",
+"sortName": "Kohat University of Science and Technology",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "kohsar-university-murree",
+"name": "Kohsar University, Murree",
+"sortName": "Kohsar University, Murree",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "lahore-college-for-women-university",
+"name": "Lahore College for Women University",
+"sortName": "Lahore College for Women University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "lahore-garrison-university",
+"name": "Lahore Garrison University",
+"sortName": "Lahore Garrison University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "lahore-leads-university",
+"name": "Lahore Leads University",
+"sortName": "Lahore Leads University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "lahore-school-of-economics",
+"name": "Lahore School of Economics",
+"sortName": "Lahore School of Economics",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "lahore-university-of-biological-and-applied-sciences",
+"name": "Lahore University of Biological and Applied Sciences",
+"sortName": "Lahore University of Biological and Applied Sciences",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "lahore-university-of-management-sciences",
+"name": "Lahore University of Management Sciences",
+"sortName": "Lahore University of Management Sciences",
+"province": "Punjab",
+"aliases": [
+"LUMS"
+]
+},
+{
+"id": "lasbela-university-of-agriculture-water-marine-sciences",
+"name": "Lasbela University of Agriculture, Water & Marine Sciences",
+"sortName": "Lasbela University of Agriculture, Water & Marine Sciences",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "liaquat-university-of-medical-health-sciences",
+"name": "Liaquat University of Medical & Health Sciences",
+"sortName": "Liaquat University of Medical & Health Sciences",
+"province": "Sindh",
+"aliases": [
+"LUMHS"
+]
+},
+{
+"id": "malir-university-of-science-technology-karachi",
+"name": "Malir University of Science & Technology, Karachi",
+"sortName": "Malir University of Science & Technology, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "mehran-university-of-engineering-technology",
+"name": "Mehran University of Engineering & Technology",
+"sortName": "Mehran University of Engineering & Technology",
+"province": "Sindh",
+"aliases": [
+"MUET"
+]
+},
+{
+"id": "metropolitan-university-karachi",
+"name": "Metropolitan University Karachi",
+"sortName": "Metropolitan University Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "millennium-institute-of-technology-and-entrepreneurship-karachi",
+"name": "Millennium Institute of Technology and Entrepreneurship, Karachi",
+"sortName": "Millennium Institute of Technology and Entrepreneurship, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "minhaj-university",
+"name": "Minhaj University",
+"sortName": "Minhaj University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "mir-chakar-khan-rind-university-of-technology-dera-ghazi-khan",
+"name": "Mir Chakar Khan Rind University of Technology, Dera Ghazi Khan",
+"sortName": "Mir Chakar Khan Rind University of Technology, Dera Ghazi Khan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "mir-chakar-khan-rind-university-sibi-balochistan",
+"name": "Mir Chakar Khan Rind University, Sibi Balochistan",
+"sortName": "Mir Chakar Khan Rind University, Sibi Balochistan",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "mirpur-university-of-science-technology",
+"name": "Mirpur University of Science & Technology",
+"sortName": "Mirpur University of Science & Technology",
+"province": "AJK",
+"aliases": []
+},
+{
+"id": "mohi-ud-din-islamic-university",
+"name": "Mohi-ud-Din Islamic University",
+"sortName": "Mohi-ud-Din Islamic University",
+"province": "AJK",
+"aliases": []
+},
+{
+"id": "muhammad-ali-jinnah-university",
+"name": "Muhammad Ali Jinnah University",
+"sortName": "Muhammad Ali Jinnah University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "muhammad-nawaz-shareef-university-of-agriculture",
+"name": "Muhammad Nawaz Shareef University of Agriculture",
+"sortName": "Muhammad Nawaz Shareef University of Agriculture",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "muhammad-nawaz-sharif-university-of-engineering-technology",
+"name": "Muhammad Nawaz Sharif University of Engineering & Technology",
+"sortName": "Muhammad Nawaz Sharif University of Engineering & Technology",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "mukabbir-university-of-science-technology-gujrat",
+"name": "Mukabbir University of Science & Technology, Gujrat",
+"sortName": "Mukabbir University of Science & Technology, Gujrat",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "multan-university-of-science-technology-multan",
+"name": "Multan University of Science & Technology, Multan",
+"sortName": "Multan University of Science & Technology, Multan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "my-university",
+"name": "MY University",
+"sortName": "MY University",
+"province": "ICT",
+"aliases": []
+},
+{
+"id": "namal-university-mainwali",
+"name": "Namal University, Mainwali",
+"sortName": "Namal University, Mainwali",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "national-college-of-arts",
+"name": "National College of Arts",
+"sortName": "National College of Arts",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "national-college-of-business-administration-economics",
+"name": "National College of Business Administration & Economics",
+"sortName": "National College of Business Administration & Economics",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "national-defense-university",
+"name": "National Defense University",
+"sortName": "National Defense University",
+"province": "ICT",
+"aliases": []
+},
+{
+"id": "national-excellence-institute-nei-rawalpindi",
+"name": "National Excellence Institute (NEI), Rawalpindi",
+"sortName": "National Excellence Institute (NEI), Rawalpindi",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "national-institute-of-technology-lahore",
+"name": "National Institute of Technology, Lahore",
+"sortName": "National Institute of Technology, Lahore",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "national-skills-university-islamabad",
+"name": "National Skills University, Islamabad",
+"sortName": "National Skills University, Islamabad",
+"province": "ICT",
+"aliases": []
+},
+{
+"id": "national-textile-university",
+"name": "National Textile University",
+"sortName": "National Textile University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "national-university-of-computer-emerging-sciences",
+"name": "National University of Computer & Emerging Sciences",
+"sortName": "National University of Computer & Emerging Sciences",
+"province": "ICT",
+"aliases": [
+"FAST",
+"NUCES",
+"FAST NUCES"
+]
+},
+{
+"id": "national-university-of-medical-sciences",
+"name": "National University of Medical Sciences",
+"sortName": "National University of Medical Sciences",
+"province": "Punjab",
+"aliases": [
+"NUMS"
+]
+},
+{
+"id": "national-university-of-modern-languages",
+"name": "National University of Modern Languages",
+"sortName": "National University of Modern Languages",
+"province": "ICT",
+"aliases": [
+"NUML"
+]
+},
+{
+"id": "national-university-of-pakistan",
+"name": "National University of Pakistan",
+"sortName": "National University of Pakistan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "national-university-of-sciences-technology",
+"name": "National University of Sciences & Technology",
+"sortName": "National University of Sciences & Technology",
+"province": "ICT",
+"aliases": [
+"NUST"
+]
+},
+{
+"id": "national-university-of-technology-nutech-islamabad",
+"name": "National University of Technology (NUTECH), Islamabad",
+"sortName": "National University of Technology (NUTECH), Islamabad",
+"province": "ICT",
+"aliases": []
+},
+{
+"id": "the-nazeer-hussain-university",
+"name": "The Nazeer Hussain University",
+"sortName": "Nazeer Hussain University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "ned-university-of-engineering-technology",
+"name": "NED University of Engineering & Technology",
+"sortName": "NED University of Engineering & Technology",
+"province": "Sindh",
+"aliases": [
+"NED"
+]
+},
+{
+"id": "newport-institute-of-communications-economics",
+"name": "Newport Institute of Communications & Economics",
+"sortName": "Newport Institute of Communications & Economics",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "nfc-institute-of-engineering-technology",
+"name": "NFC Institute of Engineering & Technology",
+"sortName": "NFC Institute of Engineering & Technology",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "nippon-institute-of-advanced-sciences-sheikhupura",
+"name": "Nippon Institute of Advanced Sciences, Sheikhupura",
+"sortName": "Nippon Institute of Advanced Sciences, Sheikhupura",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "nishtar-medical-university-multan",
+"name": "Nishtar Medical University, Multan",
+"sortName": "Nishtar Medical University, Multan",
+"province": "Punjab",
+"aliases": [
+"NMU",
+"Nishtar"
+]
+},
+{
+"id": "northern-university",
+"name": "Northern University",
+"sortName": "Northern University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "nur-international-university",
+"name": "Nur International University",
+"sortName": "Nur International University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "paf-air-war-college-institute-karachi",
+"name": "PAF Air War College Institute, Karachi",
+"sortName": "PAF Air War College Institute, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "pak-austria-fachhochschule-institute-of-applied-sciences-and-technology-haripur",
+"name": "Pak-Austria Fachhochschule Institute of Applied Sciences and Technology, Haripur",
+"sortName": "Pak-Austria Fachhochschule Institute of Applied Sciences and Technology, Haripur",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "pakistan-global-institute-rawat",
+"name": "Pakistan Global Institute, Rawat",
+"sortName": "Pakistan Global Institute, Rawat",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "pakistan-institute-of-development-economics",
+"name": "Pakistan Institute of Development Economics",
+"sortName": "Pakistan Institute of Development Economics",
+"province": "ICT",
+"aliases": []
+},
+{
+"id": "pakistan-institute-of-engineering-applied-sciences",
+"name": "Pakistan Institute of Engineering & Applied Sciences",
+"sortName": "Pakistan Institute of Engineering & Applied Sciences",
+"province": "ICT",
+"aliases": [
+"PIEAS"
+]
+},
+{
+"id": "pakistan-institute-of-fashion-design",
+"name": "Pakistan Institute of Fashion & Design",
+"sortName": "Pakistan Institute of Fashion & Design",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "pakistan-military-academy",
+"name": "Pakistan Military Academy",
+"sortName": "Pakistan Military Academy",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "pakistan-naval-academy",
+"name": "Pakistan Naval Academy",
+"sortName": "Pakistan Naval Academy",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "peoples-university-of-medical-health-sciences-for-women",
+"name": "Peoples University of Medical & Health Sciences for Women",
+"sortName": "Peoples University of Medical & Health Sciences for Women",
+"province": "Sindh",
+"aliases": [
+"PUMHSW"
+]
+},
+{
+"id": "pir-mehr-ali-shah-arid-agriculture-university",
+"name": "Pir Mehr Ali Shah Arid Agriculture University",
+"sortName": "Pir Mehr Ali Shah Arid Agriculture University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "preston-institute-of-management-science-technology",
+"name": "Preston Institute of Management, Science & Technology",
+"sortName": "Preston Institute of Management, Science & Technology",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "preston-university-karachi",
+"name": "Preston University, Karachi",
+"sortName": "Preston University, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "preston-university-kohat",
+"name": "Preston University, Kohat",
+"sortName": "Preston University, Kohat",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "punjab-tianjin-university-of-technology-lahore",
+"name": "Punjab Tianjin University of Technology, Lahore",
+"sortName": "Punjab Tianjin University of Technology, Lahore",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "qarshi-university",
+"name": "Qarshi University",
+"sortName": "Qarshi University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "quaid-e-azam-institute-of-management-sciences-sargodha",
+"name": "Quaid e Azam Institute of Management Sciences Sargodha",
+"sortName": "Quaid e Azam Institute of Management Sciences Sargodha",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "quaid-e-awam-university-of-engineering-sciences-technology",
+"name": "Quaid-e-Awam University of Engineering, Sciences & Technology",
+"sortName": "Quaid-e-Awam University of Engineering, Sciences & Technology",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "quaid-i-azam-university",
+"name": "Quaid-i-Azam University",
+"sortName": "Quaid-i-Azam University",
+"province": "ICT",
+"aliases": [
+"QAU",
+"Quaid e Azam University"
+]
+},
+{
+"id": "qurtaba-university-of-science-information-technology",
+"name": "Qurtaba University of Science & Information Technology",
+"sortName": "Qurtaba University of Science & Information Technology",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "rashid-latif-khan-university-lahore",
+"name": "Rashid Latif Khan University, Lahore",
+"sortName": "Rashid Latif Khan University, Lahore",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "rawalpindi-medical-university",
+"name": "Rawalpindi Medical University",
+"sortName": "Rawalpindi Medical University",
+"province": "Punjab",
+"aliases": [
+"RMU"
+]
+},
+{
+"id": "rawalpindi-women-university-rawalpindi",
+"name": "Rawalpindi Women University, Rawalpindi",
+"sortName": "Rawalpindi Women University, Rawalpindi",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "riphah-international-university",
+"name": "Riphah International University",
+"sortName": "Riphah International University",
+"province": "ICT",
+"aliases": [
+"RIU",
+"Riphah"
+]
+},
+{
+"id": "saifee-burhani-university-karachi",
+"name": "Saifee Burhani University, Karachi",
+"sortName": "Saifee Burhani University, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "salim-habib-university-former-barret-hodgson-university-karachi",
+"name": "Salim Habib University (Former Barret Hodgson University), Karachi",
+"sortName": "Salim Habib University (Former Barret Hodgson University), Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "sardar-bahadur-khan-women-university",
+"name": "Sardar Bahadur Khan Women University",
+"sortName": "Sardar Bahadur Khan Women University",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "sarhad-university-of-science-information-technology",
+"name": "Sarhad University of Science & Information Technology",
+"sortName": "Sarhad University of Science & Information Technology",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "shah-abdul-latif-university",
+"name": "Shah Abdul Latif University",
+"sortName": "Shah Abdul Latif University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "shaheed-allah-buksh-soomro-university-of-arts-design-and-heritages-jamshoro",
+"name": "Shaheed Allah Buksh Soomro University of Arts, Design and Heritages, Jamshoro",
+"sortName": "Shaheed Allah Buksh Soomro University of Arts, Design and Heritages, Jamshoro",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "shaheed-benazir-bhutto-city-university",
+"name": "Shaheed Benazir Bhutto City University",
+"sortName": "Shaheed Benazir Bhutto City University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "shaheed-benazir-bhutto-dewan-university",
+"name": "Shaheed Benazir Bhutto Dewan University",
+"sortName": "Shaheed Benazir Bhutto Dewan University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "shaheed-benazir-bhutto-university",
+"name": "Shaheed Benazir Bhutto University",
+"sortName": "Shaheed Benazir Bhutto University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "shaheed-benazir-bhutto-university-of-veterinary-animal-sciences",
+"name": "Shaheed Benazir Bhutto University of Veterinary & Animal Sciences",
+"sortName": "Shaheed Benazir Bhutto University of Veterinary & Animal Sciences",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "shaheed-benazir-bhutto-university-shaheed-benazirabad",
+"name": "Shaheed Benazir Bhutto University, Shaheed Benazirabad",
+"sortName": "Shaheed Benazir Bhutto University, Shaheed Benazirabad",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "shaheed-benazir-bhutto-women-university",
+"name": "Shaheed Benazir Bhutto Women University",
+"sortName": "Shaheed Benazir Bhutto Women University",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "shaheed-mohtarma-benazir-bhutto-medical-university",
+"name": "Shaheed Mohtarma Benazir Bhutto Medical University",
+"sortName": "Shaheed Mohtarma Benazir Bhutto Medical University",
+"province": "Sindh",
+"aliases": [
+"SMBBMU"
+]
+},
+{
+"id": "shaheed-zulfikar-ali-bhutto-institute-of-science-technology-szabist",
+"name": "Shaheed Zulfikar Ali Bhutto Institute of Science & Technology (SZABIST)",
+"sortName": "Shaheed Zulfikar Ali Bhutto Institute of Science & Technology (SZABIST)",
+"province": "Sindh",
+"aliases": [
+"SZABIST"
+]
+},
+{
+"id": "shaheed-zulfiqar-ali-bhutto-medical-university",
+"name": "Shaheed Zulfiqar Ali Bhutto Medical University",
+"sortName": "Shaheed Zulfiqar Ali Bhutto Medical University",
+"province": "ICT",
+"aliases": [
+"SZABMU",
+"PIMS"
+]
+},
+{
+"id": "shaheed-zulfiqar-ali-bhutto-university-of-law",
+"name": "Shaheed Zulfiqar Ali Bhutto University of Law",
+"sortName": "Shaheed Zulfiqar Ali Bhutto University of Law",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "the-shaikh-ayaz-university-shikarpur-sindh",
+"name": "The Shaikh Ayaz University, Shikarpur Sindh",
+"sortName": "Shaikh Ayaz University, Shikarpur Sindh",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "shifa-tameer-e-millat-university",
+"name": "Shifa Tameer-e-Millat University",
+"sortName": "Shifa Tameer-e-Millat University",
+"province": "ICT",
+"aliases": [
+"STMU",
+"Shifa"
+]
+},
+{
+"id": "shuhada-e-army-public-school-university-of-technology-nowshera",
+"name": "Shuhada-e-Army Public School University of Technology, Nowshera",
+"sortName": "Shuhada-e-Army Public School University of Technology, Nowshera",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "sindh-agriculture-university-tandojam",
+"name": "Sindh Agriculture University, Tandojam",
+"sortName": "Sindh Agriculture University, Tandojam",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "sindh-institute-of-management-technology",
+"name": "Sindh Institute of Management & Technology",
+"sortName": "Sindh Institute of Management & Technology",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "sindh-institute-of-medical-sciences",
+"name": "Sindh Institute of Medical Sciences",
+"sortName": "Sindh Institute of Medical Sciences",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "the-sindh-institute-of-physical-medicine-and-rehabilitation-karachi",
+"name": "The Sindh Institute of Physical Medicine and Rehabilitation, Karachi",
+"sortName": "Sindh Institute of Physical Medicine and Rehabilitation, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "sindh-madresatul-islam-university",
+"name": "Sindh Madresatul Islam University",
+"sortName": "Sindh Madresatul Islam University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "sir-syed-case-institute-of-technology-islamabad",
+"name": "Sir Syed (CASE) Institute of Technology, Islamabad",
+"sortName": "Sir Syed (CASE) Institute of Technology, Islamabad",
+"province": "ICT",
+"aliases": []
+},
+{
+"id": "sir-syed-university-of-engineering-technology",
+"name": "Sir Syed University of Engineering & Technology",
+"sortName": "Sir Syed University of Engineering & Technology",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "sohail-university-karachi",
+"name": "Sohail University, Karachi",
+"sortName": "Sohail University, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "south-punjab-institute-of-science-and-technology-dera-ghazi-khan",
+"name": "South Punjab Institute of Science and Technology, Dera Ghazi Khan",
+"sortName": "South Punjab Institute of Science and Technology, Dera Ghazi Khan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "sukkur-iba-university",
+"name": "Sukkur IBA University",
+"sortName": "Sukkur IBA University",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "the-superior-university",
+"name": "The Superior University",
+"sortName": "Superior University",
+"province": "Punjab",
+"aliases": [
+"Superior University"
+]
+},
+{
+"id": "textile-institute-of-pakistan",
+"name": "Textile Institute of Pakistan",
+"sortName": "Textile Institute of Pakistan",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "thal-university-bhakkar",
+"name": "Thal University, Bhakkar",
+"sortName": "Thal University, Bhakkar",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "times-university-multan",
+"name": "TIMES University, Multan",
+"sortName": "TIMES University, Multan",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "uit-university-karachi",
+"name": "UIT University, Karachi",
+"sortName": "UIT University, Karachi",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "university-of-agriculture",
+"name": "University of Agriculture",
+"sortName": "University of Agriculture",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "the-university-of-agriculture-d-i-khan",
+"name": "The University of Agriculture, D. I. Khan",
+"sortName": "University of Agriculture, D. I. Khan",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "the-university-of-agriculture-peshawar",
+"name": "The University of Agriculture, Peshawar",
+"sortName": "University of Agriculture, Peshawar",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "the-university-of-agriculture-swat",
+"name": "The University of Agriculture, Swat",
+"sortName": "University of Agriculture, Swat",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-art-and-culture-jamshoro",
+"name": "University of Art and Culture, Jamshoro",
+"sortName": "University of Art and Culture, Jamshoro",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "university-of-azad-jammu-kashmir",
+"name": "University of Azad Jammu & Kashmir",
+"sortName": "University of Azad Jammu & Kashmir",
+"province": "AJK",
+"aliases": []
+},
+{
+"id": "university-of-balochistan",
+"name": "University of Balochistan",
+"sortName": "University of Balochistan",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "university-of-baltistan-skardu",
+"name": "University of Baltistan, Skardu",
+"sortName": "University of Baltistan, Skardu",
+"province": "GB",
+"aliases": []
+},
+{
+"id": "university-of-buner",
+"name": "University of Buner",
+"sortName": "University of Buner",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-central-punjab",
+"name": "University of Central Punjab",
+"sortName": "University of Central Punjab",
+"province": "Punjab",
+"aliases": [
+"UCP"
+]
+},
+{
+"id": "university-of-chakwal-chakwal",
+"name": "University of Chakwal, Chakwal",
+"sortName": "University of Chakwal, Chakwal",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-chenab-gujrat",
+"name": "University of Chenab, Gujrat",
+"sortName": "University of Chenab, Gujrat",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-child-health-sciences-lahore",
+"name": "University of Child Health Sciences, Lahore",
+"sortName": "University of Child Health Sciences, Lahore",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-chitral",
+"name": "University of Chitral",
+"sortName": "University of Chitral",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-education",
+"name": "University of Education",
+"sortName": "University of Education",
+"province": "Punjab",
+"aliases": [
+"UE"
+]
+},
+{
+"id": "university-of-engineering-technology",
+"name": "University of Engineering & Technology",
+"sortName": "University of Engineering & Technology",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-engineering-technology-uet-mardan",
+"name": "University of Engineering & Technology (UET), Mardan",
+"sortName": "University of Engineering & Technology (UET), Mardan",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-engineering-technology-lahore",
+"name": "University of Engineering & Technology, Lahore",
+"sortName": "University of Engineering & Technology, Lahore",
+"province": "Punjab",
+"aliases": [
+"UET Lahore",
+"UET"
+]
+},
+{
+"id": "university-of-engineering-technology-taxila",
+"name": "University of Engineering & Technology, Taxila",
+"sortName": "University of Engineering & Technology, Taxila",
+"province": "Punjab",
+"aliases": [
+"UET Taxila"
+]
+},
+{
+"id": "university-of-engineering-and-applied-sciences-swat",
+"name": "University of Engineering and Applied Sciences, Swat",
+"sortName": "University of Engineering and Applied Sciences, Swat",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "the-university-of-faisalabad",
+"name": "The University of Faisalabad",
+"sortName": "University of Faisalabad",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-fata",
+"name": "University of FATA",
+"sortName": "University of FATA",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-gujrat",
+"name": "University of Gujrat",
+"sortName": "University of Gujrat",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-gwadar",
+"name": "University of Gwadar",
+"sortName": "University of Gwadar",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "university-of-haripur",
+"name": "University of Haripur",
+"sortName": "University of Haripur",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-haveli",
+"name": "University of Haveli",
+"sortName": "University of Haveli",
+"province": "AJK",
+"aliases": []
+},
+{
+"id": "university-of-health-sciences",
+"name": "University of Health Sciences",
+"sortName": "University of Health Sciences",
+"province": "Punjab",
+"aliases": [
+"UHS"
+]
+},
+{
+"id": "university-of-home-economics-lahore",
+"name": "University of Home Economics, Lahore",
+"sortName": "University of Home Economics, Lahore",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-jhang",
+"name": "University of Jhang",
+"sortName": "University of Jhang",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-kamalia",
+"name": "University of Kamalia",
+"sortName": "University of Kamalia",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-karachi",
+"name": "University of Karachi",
+"sortName": "University of Karachi",
+"province": "Sindh",
+"aliases": [
+"KU",
+"Karachi University"
+]
+},
+{
+"id": "university-of-kotli",
+"name": "University of Kotli",
+"sortName": "University of Kotli",
+"province": "AJK",
+"aliases": []
+},
+{
+"id": "university-of-lahore",
+"name": "University of Lahore",
+"sortName": "University of Lahore",
+"province": "Punjab",
+"aliases": [
+"UOL"
+]
+},
+{
+"id": "university-of-lakki-marwat",
+"name": "University of Lakki Marwat",
+"sortName": "University of Lakki Marwat",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "the-university-of-larkano",
+"name": "The University of Larkano",
+"sortName": "University of Larkano",
+"province": "Sindh",
+"aliases": [
+"University of Larkana"
+]
+},
+{
+"id": "university-of-layyah",
+"name": "University of Layyah",
+"sortName": "University of Layyah",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-loralai",
+"name": "University of Loralai",
+"sortName": "University of Loralai",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "university-of-makran-panjgur",
+"name": "University of Makran, Panjgur",
+"sortName": "University of Makran, Panjgur",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "university-of-malakand",
+"name": "University of Malakand",
+"sortName": "University of Malakand",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-management-technology",
+"name": "University of Management & Technology",
+"sortName": "University of Management & Technology",
+"province": "Punjab",
+"aliases": [
+"UMT"
+]
+},
+{
+"id": "university-of-mianwali",
+"name": "University of Mianwali",
+"sortName": "University of Mianwali",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "the-university-of-mirpurkhas",
+"name": "The University of Mirpurkhas",
+"sortName": "University of Mirpurkhas",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "university-of-modern-sciences-tando-muhammad-khan",
+"name": "University of Modern Sciences, Tando Muhammad Khan",
+"sortName": "University of Modern Sciences, Tando Muhammad Khan",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "university-of-narowal",
+"name": "University of Narowal",
+"sortName": "University of Narowal",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-okara",
+"name": "University of Okara",
+"sortName": "University of Okara",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-peshawar",
+"name": "University of Peshawar",
+"sortName": "University of Peshawar",
+"province": "Khyber Pakhtunkhwa",
+"aliases": [
+"Peshawar University"
+]
+},
+{
+"id": "university-of-poonch",
+"name": "University of Poonch",
+"sortName": "University of Poonch",
+"province": "AJK",
+"aliases": []
+},
+{
+"id": "university-of-rasul-mandi-bahauddin",
+"name": "University of Rasul-Mandi Bahauddin",
+"sortName": "University of Rasul-Mandi Bahauddin",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-sahiwal",
+"name": "University of Sahiwal",
+"sortName": "University of Sahiwal",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-sargodha",
+"name": "University of Sargodha",
+"sortName": "University of Sargodha",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-science-technology",
+"name": "University of Science & Technology",
+"sortName": "University of Science & Technology",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-science-and-technology-lahore",
+"name": "University of Science and Technology, Lahore",
+"sortName": "University of Science and Technology, Lahore",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-shangla",
+"name": "University of Shangla",
+"sortName": "University of Shangla",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-sialkot-sialkot",
+"name": "University of Sialkot, Sialkot",
+"sortName": "University of Sialkot, Sialkot",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-sindh",
+"name": "University of Sindh",
+"sortName": "University of Sindh",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "university-of-south-asia",
+"name": "University of South Asia",
+"sortName": "University of South Asia",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-southern-punjab",
+"name": "University of Southern Punjab",
+"sortName": "University of Southern Punjab",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "university-of-sufism-and-modern-sciences-bhitshah-sindh",
+"name": "University of Sufism and Modern Sciences, Bhitshah Sindh",
+"sortName": "University of Sufism and Modern Sciences, Bhitshah Sindh",
+"province": "Sindh",
+"aliases": []
+},
+{
+"id": "university-of-swabi",
+"name": "University of Swabi",
+"sortName": "University of Swabi",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-swat",
+"name": "University of Swat",
+"sortName": "University of Swat",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-the-punjab",
+"name": "University of the Punjab",
+"sortName": "University of the Punjab",
+"province": "Punjab",
+"aliases": [
+"PU",
+"Punjab University"
+]
+},
+{
+"id": "university-of-turbat",
+"name": "University of Turbat",
+"sortName": "University of Turbat",
+"province": "Balochistan",
+"aliases": []
+},
+{
+"id": "university-of-veterinary-animal-sciences",
+"name": "University of Veterinary & Animal Sciences",
+"sortName": "University of Veterinary & Animal Sciences",
+"province": "Punjab",
+"aliases": [
+"UVAS"
+]
+},
+{
+"id": "the-university-of-veterinary-animal-sciences-swat",
+"name": "The University of Veterinary & Animal Sciences, Swat",
+"sortName": "University of Veterinary & Animal Sciences, Swat",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "university-of-wah",
+"name": "University of Wah",
+"sortName": "University of Wah",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "virtual-university-of-pakistan",
+"name": "Virtual University of Pakistan",
+"sortName": "Virtual University of Pakistan",
+"province": "Punjab",
+"aliases": [
+"VU"
+]
+},
+{
+"id": "woman-university-swabi",
+"name": "Woman University Swabi",
+"sortName": "Woman University Swabi",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "the-women-university",
+"name": "The Women University",
+"sortName": "Women University",
+"province": "Punjab",
+"aliases": []
+},
+{
+"id": "women-university-mardan",
+"name": "Women University Mardan",
+"sortName": "Women University Mardan",
+"province": "Khyber Pakhtunkhwa",
+"aliases": []
+},
+{
+"id": "women-university-of-azad-jammu-kashmir",
+"name": "Women University of Azad Jammu & Kashmir",
+"sortName": "Women University of Azad Jammu & Kashmir",
+"province": "AJK",
+"aliases": []
+},
+{
+"id": "zia-ud-din-university",
+"name": "Zia-ud-Din University",
+"sortName": "Zia-ud-Din University",
+"province": "Sindh",
+"aliases": []
+}
+]

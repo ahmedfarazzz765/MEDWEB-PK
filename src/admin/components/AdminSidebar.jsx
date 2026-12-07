@@ -8,7 +8,7 @@ import {
   FileText, UserCheck, LogOut, ChevronLeft, ChevronRight, ChevronDown, Mail,
   FormInput, Star, Inbox, Link2, ToggleRight, GraduationCap,
   Image, Quote, Sparkles, Building2, ShieldCheck, PanelTop, Scale, ClipboardCheck,
-  UserCog, Newspaper, BarChart3, ScrollText, X,
+  UserCog, Newspaper, BarChart3, ScrollText, X, Vote,
 } from 'lucide-react'
 import logo from '../../assets/medweb-logo.png'
 
@@ -72,6 +72,15 @@ const GROUPS = [
       { id: 'content',  label: 'Navbar & WelcomeBar',     icon: PanelTop,    tab: 'navbar' },
       { id: 'content',  label: 'Legal Pages',             icon: Scale,       tab: 'legal' },
       { id: 'footer',   label: 'Footer',                  icon: Link2 },
+    ],
+  },
+  {
+    label: 'Ambassador Programme',
+    items: [
+      { id: 'ambApplications', label: 'Applications',   icon: Megaphone },
+      { id: 'ambUniversities', label: 'Universities',    icon: Building2 },
+      { id: 'ambElection',     label: 'Election Settings', icon: Vote },
+      { id: 'ambResults',      label: 'Results',           icon: BarChart3 },
     ],
   },
   {

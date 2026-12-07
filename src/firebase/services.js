@@ -7,6 +7,7 @@ import {
   serverTimestamp, increment, onSnapshot, runTransaction, getCountFromServer, Timestamp,
 } from 'firebase/firestore'
 import { db, auth } from './config'
+import { sha256Hex, normalizeWhatsApp, normalizeEmail } from '../lib/ambCrypto'
 
 // ─── Collection names ────────────────────────────────────────────────────────
 const COLS = {
@@ -19,6 +20,18 @@ const COLS = {
   blog: 'blogPosts',
   team: 'team',
   advisory: 'advisory',
+  // MEDWEB 2027 Ambassador Programme (docs/ambassador-spec.md) — unrelated to
+  // the `ambassadors` referral-program collection above, which predates it.
+  ambUniMap: 'ambUniMap',
+  ambCustomUniversities: 'ambCustomUniversities',
+  ambApplications: 'ambApplications',
+  ambApplicantKeys: 'ambApplicantKeys',
+  ambBlacklist: 'ambBlacklist',
+  ambBallot: 'ambBallot',
+  ambCounters: 'ambCounters',
+  ambVotes: 'ambVotes',
+  ambVoterKeys: 'ambVoterKeys',
+  ambResults: 'ambResults',
 }
 
 // ─── Generic helpers ─────────────────────────────────────────────────────────
@@ -397,6 +410,280 @@ export const mockAttemptsService = {
     snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
     err => console.error('Firebase mockAttempts listen error:', err)
   ),
+}
+
+// ─── AMBASSADOR PROGRAMME: university name resolution (docs/ambassador-spec.md) ──
+// Public read, admin write (write methods arrive with the admin "Universities
+// & Other names" screen). Read-only here is enough for the UniversitySelect
+// picker, which only ever needs to look up a canonical universityId.
+export const ambUniMapService = {
+  getAll: () => getAll(COLS.ambUniMap),
+  listen: cb => onSnapshot(
+    col(COLS.ambUniMap),
+    snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+    err => console.error('Firebase ambUniMap listen error:', err)
+  ),
+  // Admin write — "Universities & Other names" screen (docs/ambassador-spec.md
+  // Admin panel #3). `key` is the normalized key (normalizeUniversityKey) of
+  // the free-text group being mapped; `data` is { universityId, label }.
+  set: (key, data) => setDoc(doc(db, COLS.ambUniMap, key), { ...data, updatedAt: serverTimestamp() }, { merge: true }),
+  remove: key => deleteDoc(doc(db, COLS.ambUniMap, key)),
+}
+
+export const ambCustomUniversitiesService = {
+  getAll: () => getAll(COLS.ambCustomUniversities),
+  listen: cb => onSnapshot(
+    col(COLS.ambCustomUniversities),
+    snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+    err => console.error('Firebase ambCustomUniversities listen error:', err)
+  ),
+  // Admin write — adds a university the public picker list doesn't have.
+  // `universityId` is set to the doc's own id so UniversitySelect.jsx's
+  // `c.universityId || c.id` keeps working unchanged, and so an ambUniMap
+  // entry can point at it the same way it points at a canonical JSON id.
+  add: async data => {
+    const ref = doc(col(COLS.ambCustomUniversities))
+    await setDoc(ref, { universityId: ref.id, ...data, createdAt: serverTimestamp() })
+    return ref.id
+  },
+  update: (id, data) => update(COLS.ambCustomUniversities, id, data),
+  remove: id => deleteDoc(doc(db, COLS.ambCustomUniversities, id)),
+}
+
+// ─── AMBASSADOR PROGRAMME: election config ───────────────────────────────────
+// Single doc `ambConfig/election` (public read, admin write) — applications
+// open/close window, voting window, the 3 WhatsApp group buttons, etc. Kept
+// config-driven per docs/ambassador-spec.md ("Dates are admin-configurable,
+// no hardcoding").
+export const ambConfigService = {
+  get: () => getOne('ambConfig', 'election'),
+  listen: cb => onSnapshot(
+    doc(db, 'ambConfig', 'election'),
+    snap => cb(snap.exists() ? { id: snap.id, ...snap.data() } : null),
+    err => console.error('Firebase ambConfig listen error:', err)
+  ),
+  // `votingStartMs`/`votingEndMs` mirror `votingStart`/`votingEnd` (ISO
+  // strings) as plain epoch-millisecond numbers. Firestore security rules
+  // have no way to parse an arbitrary ISO-8601 string into a timestamp, so
+  // the voting-window check in firestore.rules (`votingOpen()`) compares
+  // `request.time.toMillis()` against these numeric fields instead — this
+  // mirror is the only reason they exist. Written automatically here so
+  // the admin Election Settings page (AdminAmbElectionSettings.jsx) never
+  // has to know about them.
+  set: data => setDoc(doc(db, 'ambConfig', 'election'), {
+    ...data,
+    votingStartMs: data.votingStart ? Date.parse(data.votingStart) || null : null,
+    votingEndMs: data.votingEnd ? Date.parse(data.votingEnd) || null : null,
+    updatedAt: serverTimestamp(),
+  }, { merge: true }),
+}
+
+// ─── AMBASSADOR PROGRAMME: blacklist check ───────────────────────────────────
+// `ambBlacklist/<sha256(normalized email or WhatsApp)>` — rules only ever
+// allow `get` on a known id (no `list`), so a public applicant can check
+// "is this hash blacklisted?" without being able to read the whole list.
+export const ambBlacklistService = {
+  isHashBlacklisted: async hash => {
+    const snap = await getDoc(doc(db, COLS.ambBlacklist, hash))
+    return snap.exists()
+  },
+  add: (hash, data) => setDoc(doc(db, COLS.ambBlacklist, hash), { ...data, createdAt: serverTimestamp() }, { merge: true }),
+  remove: hash => deleteDoc(doc(db, COLS.ambBlacklist, hash)),
+}
+
+// ─── AMBASSADOR PROGRAMME: applications (forms A–G) ──────────────────────────
+// docs/ambassador-spec.md, "Collections" + "Application forms". Doc id
+// `app_<sha256(normalized WhatsApp)>` and a sibling
+// `ambApplicantKeys/email_<sha256(lowercase email)>` are written in the SAME
+// transaction, so one WhatsApp number or one email can only ever create one
+// application — the second attempt fails atomically, with no need to let
+// the public `list`/`get` ambApplications to detect the duplicate
+// themselves.
+export const ambApplicationsService = {
+  submit: async ({ whatsappHash, emailHash, data }) => {
+    const appRef = doc(db, COLS.ambApplications, `app_${whatsappHash}`)
+    const keyRef = doc(db, COLS.ambApplicantKeys, `email_${emailHash}`)
+    await runTransaction(db, async tx => {
+      const [appSnap, keySnap] = await Promise.all([tx.get(appRef), tx.get(keyRef)])
+      if (appSnap.exists()) throw new Error('An application already exists for this WhatsApp number.')
+      if (keySnap.exists()) throw new Error('An application already exists for this email address.')
+      tx.set(keyRef, { createdAt: serverTimestamp() })
+      tx.set(appRef, {
+        ...data,
+        status: data.status || 'received',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    })
+    return appRef.id
+  },
+  // ── Admin reads/writes (docs/ambassador-spec.md, "Admin panel" #1-#2) ──
+  getAll: () => getAll(COLS.ambApplications, orderBy('createdAt', 'desc')),
+  listen: cb => onSnapshot(
+    query(col(COLS.ambApplications), orderBy('createdAt', 'desc')),
+    snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+    err => console.error('Firebase ambApplications listen error:', err)
+  ),
+  getOne: id => getOne(COLS.ambApplications, id),
+  update: (id, data) => update(COLS.ambApplications, id, data),
+  // Generic status change — used for "verified" and for the simple
+  // "approve" action on non-leadership roles (D-G), which don't go through
+  // the ballot-minting transaction below.
+  setStatus: (id, status, extra = {}) => update(COLS.ambApplications, id, { status, ...extra }),
+  reject: (id, reason) => update(COLS.ambApplications, id, { status: 'rejected', rejectionReason: reason || '' }),
+  // "Reject & blacklist" — writes hashed email + WhatsApp to `ambBlacklist`
+  // (reusing ambCrypto's normalize/hash helpers, same as the public
+  // submission flow) and marks the application itself `blacklisted`.
+  rejectAndBlacklist: async (id, app, reason) => {
+    const emHash = await sha256Hex(normalizeEmail(app.email))
+    const waHash = await sha256Hex(normalizeWhatsApp(app.whatsapp))
+    await Promise.all([
+      ambBlacklistService.add(emHash, { reason: reason || '', source: 'application', applicationId: id }),
+      ambBlacklistService.add(waHash, { reason: reason || '', source: 'application', applicationId: id }),
+    ])
+    await update(COLS.ambApplications, id, { status: 'blacklisted', rejectionReason: reason || '' })
+  },
+  // Gate-checklist approval for forms A-C (docs/ambassador-spec.md Admin
+  // panel #2): mints a sequential `MW-CAN-0001`-style candidateId via a
+  // transaction against `ambCounters/candidates` and creates the public
+  // `ambBallot` doc in the SAME transaction as the counter bump and the
+  // application's own status update — mirrors courseEnrollmentsService.add's
+  // read-then-increment-then-write counter pattern (no Cloud Functions on
+  // Spark, so this all has to happen from the admin's own client).
+  // `pool` is 'leadership' | 'gs' | 'dept' (role A / B / C respectively) —
+  // the caller passes it in since only the admin page knows the role->pool
+  // mapping.
+  approveToBallot: async (appId, app, { pool }) => {
+    const counterRef = doc(db, COLS.ambCounters, 'candidates')
+    const appRef = doc(db, COLS.ambApplications, appId)
+    const ballotRef = doc(col(COLS.ambBallot))
+    const candidateId = await runTransaction(db, async tx => {
+      const counterSnap = await tx.get(counterRef)
+      const seq = (counterSnap.exists() ? (counterSnap.data().seq || 0) : 0) + 1
+      const cid = `MW-CAN-${String(seq).padStart(4, '0')}`
+      tx.set(counterRef, { seq }, { merge: true })
+      tx.set(ballotRef, {
+        candidateId: cid,
+        name: app.fullName || '',
+        photo: app.photoDataUrl || '',
+        universityId: app.universityId || '',
+        universityName: app.universityName || app.universityOther || '',
+        departmentKey: app.department || '',
+        departmentLabel: app.department || '',
+        semester: app.semester || '',
+        pool,
+        plan: app.plan || '',
+        active: true,
+        applicationId: appId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+      tx.update(appRef, { status: 'approved', candidateId: cid, ballotId: ballotRef.id, updatedAt: serverTimestamp() })
+      return cid
+    })
+    return { candidateId, ballotId: ballotRef.id }
+  },
+}
+
+// ─── AMBASSADOR PROGRAMME: public ballot (approved candidates) ──────────────
+// docs/ambassador-spec.md "Collections" — public read, admin write. Docs are
+// normally only ever created via ambApplicationsService.approveToBallot's
+// transaction above; these are the admin's other read/edit/maintenance
+// operations on them (Election settings' "Clear non-winner ballot photos",
+// manual edits from the Applications detail drawer, etc).
+export const ambBallotService = {
+  getAll: () => getAll(COLS.ambBallot, orderBy('createdAt', 'desc')),
+  listen: cb => onSnapshot(
+    query(col(COLS.ambBallot), orderBy('createdAt', 'desc')),
+    snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+    err => console.error('Firebase ambBallot listen error:', err)
+  ),
+  getOne: id => getOne(COLS.ambBallot, id),
+  update: (id, data) => update(COLS.ambBallot, id, data),
+  remove: id => deleteDoc(doc(db, COLS.ambBallot, id)),
+  // Election settings' "Clear non-winner ballot photos" action (run after
+  // results) — blanks `photo` on every ballot doc that isn't flagged
+  // `winner: true`, leaving winners' photos (shown on the public results
+  // page) untouched. `winner` itself is set by the Results screen, out of
+  // this prompt's scope — this is written defensively so it's a no-op
+  // (clears nothing but non-winners, which is everyone, until that screen
+  // exists) rather than breaking.
+  clearNonWinnerPhotos: async () => {
+    const rows = await getAll(COLS.ambBallot)
+    const targets = rows.filter(r => r.photo && !r.winner)
+    await Promise.all(targets.map(r => update(COLS.ambBallot, r.id, { photo: '' })))
+    return targets.length
+  },
+}
+
+// ─── AMBASSADOR PROGRAMME: votes (voting page, prompt 4) ─────────────────────
+// docs/ambassador-spec.md "Collections" + "Voting page". One vote per POST
+// (pool: 'leadership' | 'gs' | 'dept') per WhatsApp number AND per email, per
+// election — enforced the exact same way as ambApplicationsService.submit's
+// app/key pair above: doc id `vote_<electionId>_<pool>_<sha256(whatsapp)>`
+// plus a sibling `ambVoterKeys/email_<electionId>_<pool>_<sha256(email)>`
+// written in the SAME transaction, so a second vote for the same post by the
+// same number or email is rejected atomically — no need for the public to
+// `list`/`get` ambVotes to detect the duplicate themselves. Votes are
+// create-only (never update/delete, per spec) — this service exposes no
+// update/remove for the public write path; getAll/listen below are for a
+// later admin Results screen only.
+export const ambVotesService = {
+  submit: async ({ electionId, pool, whatsappHash, emailHash, data }) => {
+    const voteRef = doc(db, COLS.ambVotes, `vote_${electionId}_${pool}_${whatsappHash}`)
+    const keyRef = doc(db, COLS.ambVoterKeys, `email_${electionId}_${pool}_${emailHash}`)
+    await runTransaction(db, async tx => {
+      const [voteSnap, keySnap] = await Promise.all([tx.get(voteRef), tx.get(keyRef)])
+      if (voteSnap.exists()) throw new Error('This WhatsApp number has already voted for this post.')
+      if (keySnap.exists()) throw new Error('This email address has already voted for this post.')
+      tx.set(keyRef, { createdAt: serverTimestamp() })
+      tx.set(voteRef, {
+        ...data,
+        electionId,
+        pool,
+        createdAt: serverTimestamp(),
+      })
+    })
+    return voteRef.id
+  },
+  // ── Admin reads (Results screen) ──
+  getAll: () => getAll(COLS.ambVotes, orderBy('createdAt', 'desc')),
+  listen: cb => onSnapshot(
+    query(col(COLS.ambVotes), orderBy('createdAt', 'desc')),
+    snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+    err => console.error('Firebase ambVotes listen error:', err)
+  ),
+}
+
+// ─── AMBASSADOR PROGRAMME: published results (Results screen, prompt 5) ─────
+// docs/ambassador-spec.md "Counting rules" + Collections' `resultsPublished`
+// flag. Single doc `ambResults/latest` — PUBLIC READ, admin write — holding
+// ONLY the public-safe winners list (`buildPublicWinners()` in
+// src/lib/ambResults.js: name, photo, candidateId, post, university). Never
+// write raw votes, per-candidate totals, or rejection-reason breakdowns
+// here — those stay admin-only (computed on the fly from
+// ambVotesService.getAll() + ambBallotService.getAll() +
+// ambApplicationsService.getAll(), never persisted anywhere public can read).
+// NOTE: this collection needs a Firestore rule added wherever this
+// project's rules are maintained (no local firestore.rules file exists in
+// this repo as of this writing — see docs/firestore.rules.backup, which
+// predates the Ambassador Programme entirely): public `get`/`list`,
+// admin-only `write`, same as `ambBallot`/`ambConfig`.
+export const ambResultsService = {
+  get: () => getOne(COLS.ambResults, 'latest'),
+  listen: cb => onSnapshot(
+    doc(db, COLS.ambResults, 'latest'),
+    snap => cb(snap.exists() ? { id: snap.id, ...snap.data() } : null),
+    err => console.error('Firebase ambResults listen error:', err)
+  ),
+  // `winners` is the public-safe array from buildPublicWinners() — the
+  // admin Results screen's "Publish results" action calls this AND flips
+  // `ambConfig/election.resultsPublished` to true in the same click.
+  publish: (electionId, winners) => setDoc(doc(db, COLS.ambResults, 'latest'), {
+    electionId: electionId || '',
+    winners,
+    publishedAt: serverTimestamp(),
+  }),
 }
 
 // ─── COURSE/WORKSHOP ENROLLMENTS (paid, manually verified) ───────────────────
