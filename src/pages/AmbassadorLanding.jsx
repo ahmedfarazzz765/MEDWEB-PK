@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
@@ -7,18 +6,8 @@ import {
 } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../sections/Footer'
-import { ambConfigService } from '../firebase/services'
+import useAmbElection from '../hooks/useAmbElection'
 import { AMB_ROLES } from '../constants/ambassadorForms'
-
-function windowStatus(cfg) {
-  if (!cfg) return { state: 'open' } // no config yet → don't block applicants
-  const now = new Date()
-  const open = cfg.applicationsOpen ? new Date(cfg.applicationsOpen) : null
-  const close = cfg.applicationsClose ? new Date(cfg.applicationsClose) : null
-  if (open && now < open) return { state: 'before', open }
-  if (close && now > close) return { state: 'after', close }
-  return { state: 'open' }
-}
 
 // Used only as a placeholder icon on a brand-gradient tile when the admin
 // hasn't uploaded a thumbnail yet for that role (Election Settings →
@@ -49,16 +38,12 @@ function RoleThumb({ role, src }) {
 }
 
 export default function AmbassadorLanding() {
-  const [config, setConfig] = useState(null)
-  const [loaded, setLoaded] = useState(false)
-
-  useEffect(() => {
-    const unsub = ambConfigService.listen(cfg => { setConfig(cfg); setLoaded(true) })
-    return () => unsub?.()
-  }, [])
-
-  const status = windowStatus(config)
-  const closed = loaded && status.state !== 'open'
+  const { status, loaded, applicationsOpen, applicationsClose, config } = useAmbElection()
+  // 'none' (no election config doc, or one with no dates set at all) keeps
+  // the old pre-hook behavior of this specific page: don't block applicants
+  // just because nothing's been configured yet. Only a real upcoming/closed/
+  // voting/results status should ever disable the Apply buttons here.
+  const closed = loaded && status !== 'open' && status !== 'none'
   const roleThumbs = config?.roleThumbs || {}
 
   return (
@@ -90,12 +75,14 @@ export default function AmbassadorLanding() {
       </div>
 
       <div className="max-w-5xl mx-auto px-4 -mt-10 relative z-10 pb-20">
-        {loaded && status.state !== 'open' && (
+        {closed && (
           <div className="bg-white border border-amb-gold/40 rounded-2xl shadow-lg px-5 py-4 mb-8 flex items-center gap-3 text-sm text-amb-navy">
             <Clock size={18} className="text-amb-gold shrink-0" />
-            {status.state === 'before'
-              ? <span>Applications open on <strong>{status.open.toLocaleDateString(undefined, { dateStyle: 'medium' })}</strong>.</span>
-              : <span>Applications closed on <strong>{status.close.toLocaleDateString(undefined, { dateStyle: 'medium' })}</strong>.</span>}
+            {status === 'upcoming' && applicationsOpen
+              ? <span>Applications open on <strong>{new Date(applicationsOpen).toLocaleDateString(undefined, { dateStyle: 'medium' })}</strong>.</span>
+              : status === 'applications_closed' && applicationsClose
+                ? <span>Applications closed on <strong>{new Date(applicationsClose).toLocaleDateString(undefined, { dateStyle: 'medium' })}</strong>.</span>
+                : <span>Applications aren't open right now.</span>}
           </div>
         )}
 

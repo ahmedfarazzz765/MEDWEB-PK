@@ -4,7 +4,20 @@ import { Menu, X, ChevronDown, MessageCircle } from 'lucide-react'
 import { useSiteSettings } from '../hooks/useSiteSettings'
 import { useSiteData } from '../hooks/useSiteData'
 import { DEFAULT_BLOG_CATEGORIES } from '../constants/blogCategories'
+import useAmbElection from '../hooks/useAmbElection'
 import Logo from './Logo'
+
+// Small pulsing dot shown next to the "Ambassador Program" nav link while
+// applications or voting are live — same green used across the Ambassador
+// Programme's other promo surfaces.
+function AmbPulseDot() {
+  return (
+    <span className="relative inline-flex h-2 w-2 shrink-0" aria-hidden="true">
+      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#64ac37] opacity-75" />
+      <span className="relative inline-flex rounded-full h-2 w-2 bg-[#64ac37]" />
+    </span>
+  )
+}
 
 const DEFAULTS = {
   navTagline: 'Connecting Medical Minds',
@@ -30,6 +43,8 @@ export default function Navbar() {
   const { navTagline: tagline, navLinks: rawNavLinks, communityLink } = useSiteSettings(DEFAULTS)
   const navigate = useNavigate()
   const location = useLocation()
+  const { status: ambStatus } = useAmbElection()
+  const showAmbDot = ambStatus === 'open' || ambStatus === 'voting'
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 60)
@@ -141,9 +156,10 @@ export default function Navbar() {
                   key={link.label}
                   href={link.href}
                   onClick={e => handleLinkClick(e, link.href)}
-                  className="px-3 py-2 text-[13px] font-semibold text-gray-700 hover:text-[#1655c3] rounded-lg hover:bg-blue-50 transition-all duration-200 whitespace-nowrap"
+                  className="flex items-center gap-1.5 px-3 py-2 text-[13px] font-semibold text-gray-700 hover:text-[#1655c3] rounded-lg hover:bg-blue-50 transition-all duration-200 whitespace-nowrap"
                 >
                   {link.label}
+                  {link.href === '/ambassador' && showAmbDot && <AmbPulseDot />}
                 </a>
               )
             ))}
@@ -211,10 +227,11 @@ export default function Navbar() {
                 <a
                   key={link.label}
                   href={link.href}
-                  className="block px-3 py-2.5 text-sm font-semibold text-gray-700 hover:text-[#1655c3] hover:bg-blue-50 rounded-lg transition-all"
+                  className="flex items-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-gray-700 hover:text-[#1655c3] hover:bg-blue-50 rounded-lg transition-all"
                   onClick={e => handleLinkClick(e, link.href)}
                 >
                   {link.label}
+                  {link.href === '/ambassador' && showAmbDot && <AmbPulseDot />}
                 </a>
               )
             ))}

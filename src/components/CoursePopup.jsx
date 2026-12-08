@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { X, Pin, Calendar, Clock } from 'lucide-react'
 import { useSiteData } from '../hooks/useSiteData'
 import { karachiDateToMs } from '../lib/karachiTime'
-import { getWebinarPopupOpen, subscribeWebinarPopupOpen } from '../lib/popupStore'
+import { getWebinarPopupOpen, subscribeWebinarPopupOpen, setCoursePopupOpen } from '../lib/popupStore'
 import CoursePriceTag from './CoursePriceTag'
 import CoverImage from './CoverImage'
 
@@ -67,6 +67,14 @@ export default function CoursePopup() {
     }, 1500)
     return () => { clearTimeout(t); if (unsub) unsub() }
   }, [course])
+
+  // Mirrors `show` into the shared popup store the same way
+  // WebinarAnnouncementPopup.jsx does — the only way AmbassadorPopup.jsx
+  // knows this popup is on screen, so the two are never stacked.
+  useEffect(() => {
+    setCoursePopupOpen(show)
+    return () => { if (show) setCoursePopupOpen(false) }
+  }, [show])
 
   const dismiss = () => {
     setShow(false)

@@ -26,6 +26,7 @@ const Testimonials = lazy(() => import('../sections/Testimonials'))
 const Team = lazy(() => import('../sections/About'))
 const AdvisoryBoard = lazy(() => import('../sections/AdvisoryBoard'))
 const Ambassadors = lazy(() => import('../sections/Ambassadors'))
+const AmbassadorPromoBanner = lazy(() => import('../sections/AmbassadorPromoBanner'))
 const CertificateVerification = lazy(() => import('../sections/CertificateVerification'))
 const LatestBlog = lazy(() => import('../sections/LatestBlog'))
 const LatestEvents = lazy(() => import('../sections/LatestEvents'))
@@ -97,6 +98,10 @@ export default function HomePage() {
       {v.testimonials && <Suspense fallback={null}><Testimonials /></Suspense>}
       {v.team && <Suspense fallback={null}><Team /></Suspense>}
       {v.advisoryBoard && <Suspense fallback={null}><AdvisoryBoard /></Suspense>}
+      {/* MEDWEB 2027 Ambassador Programme promo — unrelated to, and placed
+          just above, the older Ambassadors referral-program section below.
+          Self-hides (renders null) whenever there's nothing to announce. */}
+      <Suspense fallback={null}><AmbassadorPromoBanner /></Suspense>
       {v.ambassadors && <Suspense fallback={null}><Ambassadors /></Suspense>}
       {v.certificateVerification && <Suspense fallback={null}><CertificateVerification /></Suspense>}
       {v.latestBlog && <Suspense fallback={null}><LatestBlog /></Suspense>}
