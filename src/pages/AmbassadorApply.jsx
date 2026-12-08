@@ -11,6 +11,7 @@ import { AMB_ROLES, AMB_DEPARTMENTS, getRoleBySlug } from '../constants/ambassad
 import { resizeImageToDataUrl } from '../lib/imageResize'
 import { normalizeWhatsApp, normalizeEmail, whatsappHash, emailHash, sha256Hex } from '../lib/ambCrypto'
 import { ambConfigService, ambBlacklistService, ambApplicationsService } from '../firebase/services'
+import { sendAmbApplicationReceivedEmail } from '../firebase/email'
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-amb-green/30 focus:border-amb-green transition-all bg-gray-50'
 const labelCls = 'block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1.5'
@@ -218,6 +219,19 @@ export default function AmbassadorApply() {
       setStatus(rejectedOtherPlatform ? 'rejected' : 'success')
       window._ambLastAppId = appId
       window.scrollTo({ top: 0, behavior: 'smooth' })
+
+      // Fire-and-forget: the submission already succeeded, so an email
+      // failure (or a disabled Brevo config) must never block the success
+      // screen the applicant is already looking at.
+      if (!rejectedOtherPlatform) {
+        sendAmbApplicationReceivedEmail({
+          name: common.fullName.trim(),
+          email: em,
+          roleTitle: role.title,
+          university: common.university.universityName || common.university.universityOther || '',
+          whatsappGroups: config?.whatsappGroups,
+        }).catch(e => console.error('Application received email failed:', e))
+      }
     } catch (e) {
       console.error(e)
       setStatus('idle')

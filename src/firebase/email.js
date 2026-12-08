@@ -436,6 +436,132 @@ export async function sendCourseEnrollmentRejectedEmail({ name, email, courseTit
   })
 }
 
+// ── Ambassador Programme 2027 emails ──────────────────────────────────────────
+// Shared WhatsApp-groups block, reused by all 4 wrappers below so the
+// group links + join-or-else warning always render identically.
+function whatsappGroupsHtml(groups, warningText) {
+  const list = Array.isArray(groups) ? groups.slice(0, 3) : []
+  if (!list.length) return ''
+  return `
+    <div style="background:#eff6ff;border-radius:12px;padding:20px;margin:20px 0;">
+      <p style="margin:0 0 12px;color:#1a1a1a;font-size:14px;line-height:1.7;">Join our MEDWEB WhatsApp groups:</p>
+      <div style="text-align:center;margin-bottom:10px;">
+        ${list.map(g => `<a href="${g.link}" style="display:inline-block;margin:4px;background:#25D366;color:#fff;text-decoration:none;padding:10px 20px;border-radius:10px;font-weight:700;font-size:13px;">${g.label || 'Join Group'} →</a>`).join('')}
+      </div>
+      ${warningText ? `<p style="color:#b91c1c;font-size:12px;font-weight:700;margin:10px 0 0;text-align:center;">${warningText}</p>` : ''}
+    </div>
+  `
+}
+
+// Sent immediately on a public applicant's successful submission.
+export async function sendAmbApplicationReceivedEmail({ name, email, roleTitle, university, whatsappGroups }) {
+  return sendEmail({
+    to_name: name,
+    to_email: email,
+    subject: `Application Received — MEDWEB Ambassador Programme 2027`,
+    htmlContent: wrapHtml(`
+      <h2 style="margin:0 0 8px;color:#1a1a1a;font-size:20px;">Application Received ✅</h2>
+      <p style="color:#555;margin:0 0 20px;line-height:1.7;">Hi <strong>${name}</strong>, thank you for applying to the MEDWEB Ambassador Programme 2027.</p>
+      <div style="background:#f7f9fc;border-radius:12px;padding:20px;margin-bottom:20px;">
+        <p style="margin:0 0 6px;font-weight:700;color:#1655c3;font-size:15px;">${roleTitle || 'Ambassador'}</p>
+        ${university ? `<p style="margin:0;color:#666;font-size:13px;">🎓 ${university}</p>` : ''}
+      </div>
+      <p style="color:#555;margin:0 0 16px;line-height:1.7;"><strong>Next steps:</strong> Our team will review your application. Leadership-role candidates who are shortlisted will be contacted about appearing on the ballot; other roles will hear back directly about approval.</p>
+      ${whatsappGroupsHtml(whatsappGroups, 'Join at least one group — otherwise your application will be rejected.')}
+      <p style="color:#888;font-size:13px;margin:16px 0 0;">Questions? Email <strong>medwebpk@gmail.com</strong>.</p>
+      <br><p style="color:#888;font-size:13px;margin:0;">— MEDWEB Team</p>
+    `),
+  })
+}
+
+// Sent when an admin approves a leadership candidate (role A/B/C) to the
+// ballot via AdminAmbApplications.jsx's gate-checklist action.
+export async function sendAmbBallotApprovedEmail({ name, email, candidateId, roleTitle, university, department, votingStart, votingEnd, whatsappGroups }) {
+  const fmtKarachi = v => {
+    if (!v) return null
+    const t = new Date(v)
+    return isNaN(t.getTime()) ? null : t.toLocaleString('en-US', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' })
+  }
+  const start = fmtKarachi(votingStart)
+  const end = fmtKarachi(votingEnd)
+  return sendEmail({
+    to_name: name,
+    to_email: email,
+    subject: `You're on the Ballot! — MEDWEB Ambassador Programme 2027`,
+    htmlContent: wrapHtml(`
+      <h2 style="margin:0 0 8px;color:#1a1a1a;font-size:20px;">You're on the Ballot! 🗳️</h2>
+      <p style="color:#555;margin:0 0 20px;line-height:1.7;">Congratulations, <strong>${name}</strong> — your candidacy for <strong>${roleTitle || 'Ambassador'}</strong> has been approved for voting.</p>
+      <div style="background:#f0fdf4;border:2px solid #64ac37;border-radius:12px;padding:16px;text-align:center;margin-bottom:20px;">
+        <p style="margin:0 0 4px;color:#666;font-size:11px;text-transform:uppercase;letter-spacing:1px;font-weight:700;">Your Candidate ID</p>
+        <p style="margin:0;color:#64ac37;font-size:22px;font-weight:900;font-family:monospace;">${candidateId}</p>
+      </div>
+      ${(university || department) ? `
+      <div style="background:#f7f9fc;border-radius:12px;padding:16px;margin-bottom:20px;">
+        ${university ? `<p style="margin:0 0 4px;color:#666;font-size:13px;">🎓 ${university}</p>` : ''}
+        ${department ? `<p style="margin:0;color:#666;font-size:13px;">🏷️ ${department}</p>` : ''}
+      </div>` : ''}
+      ${(start || end) ? `
+      <div style="background:#eff6ff;border-radius:12px;padding:16px;margin-bottom:20px;">
+        <p style="margin:0 0 4px;color:#1655c3;font-weight:700;font-size:14px;">Voting Window (Pakistan Time)</p>
+        ${start ? `<p style="margin:0 0 2px;color:#666;font-size:13px;">Opens: ${start}</p>` : ''}
+        ${end ? `<p style="margin:0;color:#666;font-size:13px;">Closes: ${end}</p>` : ''}
+      </div>` : ''}
+      <p style="color:#555;margin:0 0 16px;line-height:1.7;">Share your Candidate ID <strong>${candidateId}</strong> with your campus so your supporters can find and vote for you on the MEDWEB website's voting page.</p>
+      ${whatsappGroupsHtml(whatsappGroups)}
+      <br><p style="color:#888;font-size:13px;margin:0;">— MEDWEB Team</p>
+    `),
+  })
+}
+
+// Generic application-decision email — covers the simple D-G "Approved"
+// path, "Reject" and "Reject & blacklist" (the latter two share wording,
+// differing only in whether a rejection reason is shown).
+export async function sendAmbDecisionEmail({ name, email, decision, roleTitle, reason, whatsappGroups }) {
+  if (decision === 'approved') {
+    return sendEmail({
+      to_name: name,
+      to_email: email,
+      subject: `Your Application Has Been Approved — MEDWEB Ambassador Programme 2027`,
+      htmlContent: wrapHtml(`
+        <h2 style="margin:0 0 8px;color:#1a1a1a;font-size:20px;">You're Approved! 🎉</h2>
+        <p style="color:#555;margin:0 0 20px;line-height:1.7;">Congratulations, <strong>${name}</strong> — your application for <strong>${roleTitle || 'Ambassador'}</strong> has been approved.</p>
+        <p style="color:#555;margin:0 0 16px;line-height:1.7;"><strong>Next steps:</strong> Our team will reach out with onboarding details shortly. Keep an eye on your email and WhatsApp.</p>
+        ${whatsappGroupsHtml(whatsappGroups)}
+        <br><p style="color:#888;font-size:13px;margin:0;">— MEDWEB Team</p>
+      `),
+    })
+  }
+  return sendEmail({
+    to_name: name,
+    to_email: email,
+    subject: `Update on Your Application — MEDWEB Ambassador Programme 2027`,
+    htmlContent: wrapHtml(`
+      <h2 style="margin:0 0 8px;color:#1a1a1a;font-size:20px;">Application Update</h2>
+      <p style="color:#555;margin:0 0 16px;line-height:1.7;">Hi <strong>${name}</strong>, thank you for your interest in the MEDWEB Ambassador Programme 2027 — <strong>${roleTitle || 'Ambassador'}</strong>.</p>
+      <p style="color:#555;margin:0 0 16px;line-height:1.7;">After review, we're unable to move forward with your application at this time.</p>
+      ${reason ? `<div style="background:#fef2f2;border-radius:12px;padding:16px;margin-bottom:16px;"><p style="margin:0;color:#555;font-size:13px;"><strong>Reason:</strong> ${reason}</p></div>` : ''}
+      <p style="color:#888;font-size:13px;margin:0;">We appreciate your interest and hope to see you apply again in the future.</p>
+      <br><p style="color:#888;font-size:13px;margin:16px 0 0;">— MEDWEB Team</p>
+    `),
+  })
+}
+
+// Sent to a voter immediately after their vote is recorded for one post.
+export async function sendAmbVoteReceivedEmail({ name, email, candidateName, whatsappGroups }) {
+  return sendEmail({
+    to_name: name,
+    to_email: email,
+    subject: `Vote Received — MEDWEB Ambassador Programme 2027`,
+    htmlContent: wrapHtml(`
+      <h2 style="margin:0 0 8px;color:#1a1a1a;font-size:20px;">Thanks for Voting! 🗳️</h2>
+      <p style="color:#555;margin:0 0 20px;line-height:1.7;">Hi <strong>${name}</strong>, we've recorded your vote for <strong>${candidateName || 'your chosen candidate'}</strong>.</p>
+      ${whatsappGroupsHtml(whatsappGroups, 'Join our WhatsApp groups now — otherwise your vote will be disqualified.')}
+      <p style="color:#888;font-size:13px;margin:16px 0 0;">Results will be announced through official MEDWEB channels.</p>
+      <br><p style="color:#888;font-size:13px;margin:0;">— MEDWEB Team</p>
+    `),
+  })
+}
+
 // Test email from admin Email Settings page
 export async function sendTestEmail(toEmail) {
   cachedConfig = null // force reload latest saved config

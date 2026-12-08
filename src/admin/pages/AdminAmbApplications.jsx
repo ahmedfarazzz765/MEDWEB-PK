@@ -12,8 +12,9 @@ import useAdminPermissions from '../hooks/useAdminPermissions'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
 import {
-  ambApplicationsService, ambUniMapService, ambCustomUniversitiesService, activityLogService,
+  ambApplicationsService, ambUniMapService, ambCustomUniversitiesService, ambConfigService, activityLogService,
 } from '../../firebase/services'
+import { loadEmailConfig, isEmailEnabled, sendAmbBallotApprovedEmail, sendAmbDecisionEmail } from '../../firebase/email'
 import { AMB_ROLES, AMB_DEPARTMENTS } from '../../constants/ambassadorForms'
 import { effectiveUniversityId, effectiveUniversityLabel } from '../../lib/universityMatch'
 
@@ -60,6 +61,7 @@ export default function AdminAmbApplications() {
   const [loading, setLoading] = useState(true)
   const [customUnis, setCustomUnis] = useState([])
   const [uniMap, setUniMap] = useState({})
+  const [electionCfg, setElectionCfg] = useState(null)
 
   const [roleFilter, setRoleFilter] = useState('All')
   const [uniFilter, setUniFilter] = useState('All')
@@ -91,6 +93,10 @@ export default function AdminAmbApplications() {
     })
     return () => { unsubCustom?.(); unsubMap?.() }
   }, [])
+
+  // One-time read (not a listener) — only needed for the voting
+  // dates + WhatsApp group links that go into decision emails.
+  useEffect(() => { ambConfigService.get().then(setElectionCfg).catch(() => {}) }, [])
 
   const allUniversities = useMemo(() => {
     const custom = customUnis.map(c => ({ id: c.universityId || c.id, name: c.name, sortName: c.sortName || c.name }))
@@ -164,6 +170,25 @@ export default function AdminAmbApplications() {
       const { candidateId } = await ambApplicationsService.approveToBallot(gateRow.id, gateRow, { pool })
       activityLogService.log('amb_application_approved_to_ballot', { applicationId: gateRow.id, candidateId, role: gateRow.role })
       toast.success(`Approved — candidate ID ${candidateId}.`)
+
+      const emailCfg = await loadEmailConfig()
+      if (!isEmailEnabled(emailCfg)) {
+        toast.error('Email is not configured — the candidate was NOT notified. Set up Brevo in Email Settings.')
+      } else {
+        const result = await sendAmbBallotApprovedEmail({
+          name: gateRow.fullName,
+          email: gateRow.email,
+          candidateId,
+          roleTitle: gateRow.roleTitle,
+          university: gateRow._effUniLabel || gateRow.universityName || gateRow.universityOther || '',
+          department: gateRow.department,
+          votingStart: electionCfg?.votingStart,
+          votingEnd: electionCfg?.votingEnd,
+          whatsappGroups: electionCfg?.whatsappGroups,
+        })
+        if (!result.sent) toast.error('Candidate email failed to send: ' + (result.error || 'unknown error'))
+      }
+
       setGateRow(null)
       if (detailRow?.id === gateRow.id) closeDetail()
     } catch (e) { toast.error('Error: ' + e.message) }
@@ -177,6 +202,20 @@ export default function AdminAmbApplications() {
       await ambApplicationsService.setStatus(row.id, 'approved')
       activityLogService.log('amb_application_approved', { applicationId: row.id })
       toast.success('Approved.')
+
+      const emailCfg = await loadEmailConfig()
+      if (!isEmailEnabled(emailCfg)) {
+        toast.error('Email is not configured — the applicant was NOT notified.')
+      } else {
+        const result = await sendAmbDecisionEmail({
+          name: row.fullName,
+          email: row.email,
+          decision: 'approved',
+          roleTitle: row.roleTitle,
+          whatsappGroups: electionCfg?.whatsappGroups,
+        })
+        if (!result.sent) toast.error('Applicant email failed to send: ' + (result.error || 'unknown error'))
+      }
     } catch (e) { toast.error('Error: ' + e.message) }
     finally { setBusyId(null) }
   }
@@ -205,6 +244,21 @@ export default function AdminAmbApplications() {
         activityLogService.log('amb_application_rejected', { applicationId: row.id, reason: rejectReason.trim() })
         toast.success('Rejected.')
       }
+
+      const emailCfg = await loadEmailConfig()
+      if (!isEmailEnabled(emailCfg)) {
+        toast.error('Email is not configured — the applicant was NOT notified of this decision.')
+      } else {
+        const result = await sendAmbDecisionEmail({
+          name: row.fullName,
+          email: row.email,
+          decision: blacklist ? 'blacklisted' : 'rejected',
+          roleTitle: row.roleTitle,
+          reason: rejectReason.trim(),
+        })
+        if (!result.sent) toast.error('Applicant email failed to send: ' + (result.error || 'unknown error'))
+      }
+
       setRejectTarget(null)
       if (detailRow?.id === row.id) closeDetail()
     } catch (e) { toast.error('Error: ' + e.message) }

@@ -14,6 +14,7 @@ import { AMB_DEPARTMENTS } from '../constants/ambassadorForms'
 import { normalizeWhatsApp, normalizeEmail, whatsappHash, emailHash } from '../lib/ambCrypto'
 import { effectiveUniversityId } from '../lib/universityMatch'
 import { ambConfigService, ambBallotService, ambUniMapService, ambVotesService } from '../firebase/services'
+import { sendAmbVoteReceivedEmail } from '../firebase/email'
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-amb-green/30 focus:border-amb-green transition-all bg-gray-50'
 const labelCls = 'block text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1'
@@ -28,7 +29,14 @@ const TABS = [
   { pool: 'dept', label: 'Department Head', icon: GraduationCap, hint: 'One per department' },
 ]
 
-const emptyUni = () => ({ universityId: '', universityName: '', universityOther: '', universityOtherKey: '' })
+// NOTE: `universityOther` intentionally starts `undefined` (not `''`) —
+// UniversitySelect.jsx only shows its free-text "Other" input once
+// `universityOther !== undefined`, which `selectOther()` sets explicitly
+// when the user picks "Other (not listed)". Starting it at `''` (as this
+// used to) made the initial "nothing chosen yet" state indistinguishable
+// from "chose Other, haven't typed anything", so the free-text box showed
+// immediately instead of only after that explicit choice.
+const emptyUni = () => ({ universityId: '', universityName: '' })
 
 function votingWindowStatus(cfg) {
   if (!cfg) return { state: 'open' }
@@ -131,6 +139,22 @@ function VoteForm({ candidate, pool, voterUni, voterDept, profile, config, onCan
   )
 }
 
+// Initials-avatar gradient fallback for a candidate with no photo.
+function CandidateAvatar({ candidate }) {
+  if (candidate.photo) {
+    return <img src={candidate.photo} alt={candidate.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+  }
+  const initials = (candidate.name || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()
+  return (
+    <div
+      className="w-full h-full flex items-center justify-center text-white text-5xl font-black transition-transform duration-500 group-hover:scale-105"
+      style={{ background: 'linear-gradient(135deg, #0A1B3D, #64AC37)' }}
+    >
+      {initials || '?'}
+    </div>
+  )
+}
+
 function CandidateCard({
   candidate, pool, isFlipped, onFlip, onClose, onOpenPlan, reducedMotion,
   voted, votedForThisPool, voterUni, voterDept, profile, config, onSubmit,
@@ -138,43 +162,57 @@ function CandidateCard({
 }) {
   const showBack = isFlipped && !reducedMotion
 
+  // Both faces are stacked in the SAME grid cell ([grid-area:1/1] on a
+  // `grid` parent) instead of `absolute inset-0` on a fixed-height
+  // container — the card's height then follows whichever face is taller
+  // (front: photo + button; back: the full vote form) with no
+  // `overflow:hidden` clipping either one.
   const frontFace = (
     <div
-      className="rounded-2xl bg-white border border-gray-100 shadow-[0_6px_24px_rgba(0,0,0,0.06)] overflow-hidden flex flex-col h-full"
-      style={reducedMotion ? {} : { backfaceVisibility: 'hidden' }}
+      className="group rounded-3xl bg-white overflow-hidden flex flex-col transition-all duration-300 hover:shadow-[0_16px_40px_rgba(10,27,61,0.18)] hover:-translate-y-1"
+      style={{
+        gridArea: '1 / 1',
+        backfaceVisibility: 'hidden',
+        border: '2px solid transparent',
+        backgroundImage: 'linear-gradient(white, white), linear-gradient(135deg, #0A1B3D, #64AC37)',
+        backgroundOrigin: 'border-box',
+        backgroundClip: 'padding-box, border-box',
+      }}
     >
-      <div className="relative aspect-[4/3] bg-gray-100">
-        {candidate.photo
-          ? <img src={candidate.photo} alt={candidate.name} className="w-full h-full object-cover" />
-          : <div className="w-full h-full flex items-center justify-center text-gray-300 text-5xl font-black">{(candidate.name || '?')[0]}</div>}
-        <span className="absolute top-2.5 left-2.5 text-[10px] font-bold text-amb-navy bg-amb-gold px-2 py-1 rounded-full shadow">
+      <div className="relative aspect-[4/5] overflow-hidden bg-gray-100">
+        <CandidateAvatar candidate={candidate} />
+        <div className="absolute inset-0 bg-gradient-to-t from-amb-navy/90 via-amb-navy/10 to-transparent" />
+        <span className="absolute top-3 left-3 text-[10px] font-bold text-amb-navy bg-amb-gold px-2.5 py-1 rounded-full shadow tracking-wide">
           {candidate.candidateId}
         </span>
         {votedForThisPool && (
-          <span className="absolute top-2.5 right-2.5 flex items-center gap-1 text-[10px] font-bold text-white bg-amb-green px-2 py-1 rounded-full shadow">
-            <CheckCircle size={11} /> Vote recorded
+          <span className="absolute top-3 right-3 flex items-center gap-1 text-[10px] font-bold text-white bg-amb-green px-2.5 py-1 rounded-full shadow">
+            <CheckCircle size={11} /> Voted
           </span>
         )}
+        <div className="absolute bottom-0 left-0 right-0 p-4">
+          <h3 className="font-bold text-white text-base leading-snug drop-shadow-sm">{candidate.name}</h3>
+          <p className="text-xs text-white/75 mt-0.5">{candidate.departmentLabel || candidate.departmentKey || candidate.universityName}</p>
+        </div>
       </div>
-      <div className="p-4 flex flex-col flex-1">
-        <h3 className="font-bold text-amb-navy text-sm leading-snug">{candidate.name}</h3>
-        <p className="text-xs text-gray-400 mt-0.5">{candidate.departmentLabel || candidate.departmentKey || candidate.universityName}</p>
+      <div className="p-3.5 flex flex-col gap-2.5">
         {candidate.plan && (
-          <button type="button" onClick={() => onOpenPlan(candidate)} className="text-xs font-semibold text-amb-green mt-2 self-start hover:underline flex items-center gap-1">
+          <button type="button" onClick={() => onOpenPlan(candidate)} className="text-xs font-semibold text-amb-green self-start hover:underline flex items-center gap-1">
             <FileText size={12} /> Read plan
           </button>
         )}
-        <div className="flex-1" />
         {votedForThisPool ? (
-          <div className="mt-3 text-center text-xs font-bold text-amb-green py-2.5 rounded-xl bg-amb-green/10">Vote recorded</div>
+          <div className="text-center text-xs font-bold text-amb-green py-2.5 rounded-xl bg-amb-green/10 flex items-center justify-center gap-1.5">
+            <CheckCircle size={14} /> Voted
+          </div>
         ) : voted ? (
-          <div className="mt-3 text-center text-[11px] text-gray-400 py-2.5 rounded-xl bg-gray-50">You already voted for this post</div>
+          <div className="text-center text-[11px] text-gray-400 py-2.5 rounded-xl bg-gray-50">You already voted for this post</div>
         ) : (
           <motion.button
             type="button"
             whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
             onClick={() => onFlip(candidate)}
-            className="mt-3 w-full py-2.5 rounded-xl text-xs font-bold text-white"
+            className="w-full py-2.5 rounded-xl text-xs font-bold text-white"
             style={{ background: 'linear-gradient(135deg, #0A1B3D, #64AC37)' }}
           >
             Vote for {candidate.name?.split(' ')[0] || 'this candidate'}
@@ -186,25 +224,32 @@ function CandidateCard({
 
   if (reducedMotion) return frontFace
 
+  const backFace = (
+    <div
+      className="rounded-3xl p-4 flex flex-col"
+      style={{
+        gridArea: '1 / 1',
+        backfaceVisibility: 'hidden',
+        transform: 'rotateY(180deg)',
+        background: 'linear-gradient(160deg, #0A1B3D, #15264d)',
+      }}
+    >
+      <VoteForm
+        candidate={candidate} pool={pool} voterUni={voterUni} voterDept={voterDept}
+        profile={profile} config={config} onCancel={onClose} onSubmit={v => onSubmit(candidate, pool, v)}
+        submitting={submitting} error={error}
+      />
+    </div>
+  )
+
   return (
-    <div className="relative" style={{ perspective: '1400px', height: '460px' }}>
+    <div className="relative" style={{ perspective: '1400px' }}>
       <div
-        className="relative w-full h-full transition-transform duration-500"
+        className="relative w-full grid transition-transform duration-500"
         style={{ transformStyle: 'preserve-3d', transform: showBack ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
       >
-        <div className="absolute inset-0" style={{ backfaceVisibility: 'hidden' }}>
-          {frontFace}
-        </div>
-        <div
-          className="absolute inset-0 rounded-2xl p-4 flex flex-col"
-          style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)', background: 'linear-gradient(160deg, #0A1B3D, #15264d)' }}
-        >
-          <VoteForm
-            candidate={candidate} pool={pool} voterUni={voterUni} voterDept={voterDept}
-            profile={profile} config={config} onCancel={onClose} onSubmit={v => onSubmit(candidate, pool, v)}
-            submitting={submitting} error={error}
-          />
-        </div>
+        {frontFace}
+        {backFace}
       </div>
     </div>
   )
@@ -334,6 +379,13 @@ export default function AmbassadorVote() {
       setVotedPools(prev => ({ ...prev, [pool]: candidate.candidateId }))
       setFlippedId(null)
       setModalCandidate(null)
+
+      sendAmbVoteReceivedEmail({
+        name: values.name.trim(),
+        email: em,
+        candidateName: candidate.name,
+        whatsappGroups: config?.whatsappGroups,
+      }).catch(e => console.error('Vote received email failed:', e))
     } catch (e) {
       console.error(e)
       setVoteError(e?.message || 'Something went wrong. Please try again.')
@@ -379,6 +431,14 @@ export default function AmbassadorVote() {
       <Shell>
         <div className="max-w-lg mx-auto px-4 py-24 text-center">
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-3xl shadow-[0_8px_40px_rgba(0,0,0,0.06)] p-10">
+            <div className="mb-6 text-left">
+              <WhatsAppGroups
+                groups={config?.whatsappGroups}
+                variant="urgent"
+                title="Join our WhatsApp groups now"
+                noticeText="Otherwise your vote will be disqualified. Already joined one of our groups? You're all set — you can ignore this."
+              />
+            </div>
             <div className="w-20 h-20 rounded-full bg-amb-green/10 flex items-center justify-center mx-auto mb-6">
               <CheckCircle size={44} className="text-amb-green" />
             </div>
@@ -480,7 +540,7 @@ export default function AmbassadorVote() {
               <button
                 key={t.pool}
                 onClick={() => { setActiveTab(t.pool); setSearch('') }}
-                className={`flex items-center gap-2 shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors ${activeTab === t.pool ? 'bg-amb-navy text-white border-amb-navy' : 'bg-white text-gray-600 border-gray-200 hover:border-amb-green/40'}`}
+                className={`flex items-center gap-2 shrink-0 px-4 py-2.5 rounded-full text-sm font-semibold border transition-colors ${activeTab === t.pool ? 'bg-amb-navy text-white border-amb-navy shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:border-amb-green/40'}`}
               >
                 <t.icon size={14} />
                 {t.label}
@@ -514,7 +574,7 @@ export default function AmbassadorVote() {
         ) : filteredList.length === 0 ? (
           <div className="text-center py-16 text-gray-400 text-sm">No candidates match “{search}”.</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {filteredList.map(c => (
               <div key={c.id}>
                 <CandidateCard

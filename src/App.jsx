@@ -89,12 +89,16 @@ function NewsSlugRedirect() {
 function PublicSitePopups() {
   const location = useLocation()
   if (location.pathname.startsWith('/admin')) return null
+  // AmbassadorPopup must not show on the Ambassador Programme's own pages
+  // or the voting page — those visitors are already there, the popup
+  // would just be noise/overlap on top of the page they came for.
+  const hideAmbassadorPopup = location.pathname.startsWith('/ambassador') || location.pathname.startsWith('/vote')
   return (
     <>
       <WebinarAnnouncementPopup />
       <NewsPopup />
       <CoursePopup />
-      <AmbassadorPopup />
+      {!hideAmbassadorPopup && <AmbassadorPopup />}
     </>
   )
 }
