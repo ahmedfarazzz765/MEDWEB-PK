@@ -8,6 +8,7 @@ import Navbar from '../components/Navbar'
 import Footer from '../sections/Footer'
 import useAmbElection from '../hooks/useAmbElection'
 import { AMB_ROLES } from '../constants/ambassadorForms'
+import LaunchCountdown from '../components/ambassador/LaunchCountdown'
 
 // Used only as a placeholder icon on a brand-gradient tile when the admin
 // hasn't uploaded a thumbnail yet for that role (Election Settings →
@@ -75,7 +76,9 @@ export default function AmbassadorLanding() {
       </div>
 
       <div className="max-w-5xl mx-auto px-4 -mt-10 relative z-10 pb-20">
-        {closed && (
+        {status === 'upcoming' && applicationsOpen && <LaunchCountdown openMs={applicationsOpen} />}
+
+        {closed && status !== 'upcoming' && (
           <div className="bg-white border border-amb-gold/40 rounded-2xl shadow-lg px-5 py-4 mb-8 flex items-center gap-3 text-sm text-amb-navy">
             <Clock size={18} className="text-amb-gold shrink-0" />
             {status === 'upcoming' && applicationsOpen
@@ -110,7 +113,7 @@ export default function AmbassadorLanding() {
                 <p className="text-sm text-gray-500 flex-1 mb-5">{role.blurb}</p>
                 {closed ? (
                   <span className="inline-flex items-center justify-center gap-1.5 text-sm font-bold text-gray-400 bg-gray-100 rounded-xl px-4 py-2.5 cursor-not-allowed">
-                    Applications closed
+                    {status === 'upcoming' ? 'Opening soon' : status === 'applications_closed' ? 'Applications closed' : 'Not open right now'}
                   </span>
                 ) : (
                   <Link
