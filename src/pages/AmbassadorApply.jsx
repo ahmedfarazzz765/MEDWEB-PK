@@ -7,6 +7,8 @@ import Footer from '../sections/Footer'
 import UniversitySelect from '../components/UniversitySelect'
 import WhatsAppGroups from '../components/ambassador/WhatsAppGroups'
 import RoleFields from '../components/ambassador/RoleFields'
+import AmbassadorRules from '../components/ambassador/AmbassadorRules'
+import { formatKarachiDisplay } from '../lib/karachiTime'
 import { AMB_ROLES, AMB_DEPARTMENTS, getRoleBySlug } from '../constants/ambassadorForms'
 import { resizeImageToDataUrl } from '../lib/imageResize'
 import { normalizeWhatsApp, normalizeEmail, whatsappHash, emailHash, sha256Hex } from '../lib/ambCrypto'
@@ -36,6 +38,7 @@ export default function AmbassadorApply() {
   const [config, setConfig] = useState(null)
   const [configLoaded, setConfigLoaded] = useState(false)
   const [step, setStep] = useState(0)
+  const [rulesAccepted, setRulesAccepted] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('idle') // idle | submitting | success | rejected
 
@@ -87,14 +90,29 @@ export default function AmbassadorApply() {
         <div className="max-w-lg mx-auto px-4 py-24 text-center">
           <Clock size={40} className="text-amb-gold mx-auto mb-4" />
           <h1 className="text-xl font-bold text-amb-navy mb-2">
-            {winStatus.state === 'before' ? 'Applications haven’t opened yet' : 'Applications are closed'}
+            {winStatus.state === 'before' ? 'Opening soon' : 'Applications are closed'}
           </h1>
           <p className="text-gray-500 text-sm mb-6">
             {winStatus.state === 'before'
-              ? `Applications open on ${winStatus.open.toLocaleDateString(undefined, { dateStyle: 'medium' })}.`
+              ? `Applications open on ${formatKarachiDisplay(winStatus.open.toISOString())}.`
               : `Applications closed on ${winStatus.close.toLocaleDateString(undefined, { dateStyle: 'medium' })}.`}
           </p>
           <Link to="/ambassador" className="text-amb-green font-semibold">Back to all roles</Link>
+        </div>
+        <Footer />
+      </div>
+    )
+  }
+
+  if (!rulesAccepted) {
+    return (
+      <div className="font-poppins bg-[#f7f9fc] min-h-screen">
+        <Navbar />
+        <div className="max-w-3xl mx-auto px-4 py-10 sm:py-14">
+          <Link to="/ambassador" className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-amb-navy mb-5">
+            <ArrowLeft size={15} /> All roles
+          </Link>
+          <AmbassadorRules role={role} onAccept={() => { setRulesAccepted(true); window.scrollTo({ top: 0 }) }} />
         </div>
         <Footer />
       </div>
