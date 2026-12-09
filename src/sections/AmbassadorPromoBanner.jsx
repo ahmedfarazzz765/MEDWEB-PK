@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowRight, Clock3 } from 'lucide-react'
 import useAmbElection from '../hooks/useAmbElection'
+import { formatKarachiDisplay } from '../lib/karachiTime'
 import { AMB_ROLES } from '../constants/ambassadorForms'
 
 // Status → the small pulsing tag's label + dot colour. 'none' never
@@ -50,7 +51,7 @@ export default function AmbassadorPromoBanner() {
     primary = { label: 'Apply Now', to: '/ambassador' }
     secondary = { label: 'View Roles', to: '/ambassador' }
   } else if (status === 'upcoming') {
-    subtext = `Applications open on ${fmt(applicationsOpen)}`
+    subtext = `Applications open on ${formatKarachiDisplay(new Date(applicationsOpen).toISOString())}`
   } else if (status === 'voting') {
     subtext = 'Cast your vote for your campus leadership.'
     primary = { label: 'Vote Now', to: '/vote' }
