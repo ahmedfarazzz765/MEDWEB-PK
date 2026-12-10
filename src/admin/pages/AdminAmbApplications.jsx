@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Download, Eye, Check, X as XIcon, Ban, ShieldCheck, Save, Megaphone, Users, Clock,
+  Download, Eye, Check, X as XIcon, Ban, ShieldCheck, Save, Megaphone, Users, Clock, Trash2, RotateCcw,
 } from 'lucide-react'
 import universities from '../../data/pk-universities.json'
 import StatCard from '../components/StatCard'
@@ -229,6 +229,29 @@ export default function AdminAmbApplications() {
     finally { setBusyId(null) }
   }
 
+  const reopenApp = async row => {
+    if (!await confirmDialog(`Reopen ${row.fullName}'s application? Status goes back to "received"${row.ballotId ? ' and the ballot entry is removed' : ''}${row.status === 'blacklisted' ? ' and the blacklist is lifted' : ''}.`)) return
+    setBusyId(row.id)
+    try {
+      await ambApplicationsService.reopen(row.id, row)
+      activityLogService.log('amb_application_reopened', { applicationId: row.id })
+      toast.success('Reopened.')
+    } catch (e) { toast.error('Error: ' + e.message) }
+    finally { setBusyId(null) }
+  }
+
+  const deleteApp = async row => {
+    if (!await confirmDialog(`Permanently delete ${row.fullName}'s application? This cannot be undone. They will be able to apply again.`)) return
+    setBusyId(row.id)
+    try {
+      await ambApplicationsService.remove(row.id, row)
+      activityLogService.log('amb_application_deleted', { applicationId: row.id })
+      toast.success('Deleted.')
+      if (detailRow?.id === row.id) closeDetail()
+    } catch (e) { toast.error('Error: ' + e.message) }
+    finally { setBusyId(null) }
+  }
+
   const openReject = (row, blacklist) => { setRejectTarget({ row, blacklist }); setRejectReason('') }
   const confirmReject = async () => {
     if (!rejectReason.trim()) { toast.error('Please enter a reason.'); return }
@@ -295,6 +318,16 @@ export default function AdminAmbApplications() {
         {canWrite && row.status === 'received' && (
           <button onClick={() => markVerified(row)} disabled={busyId === row.id} className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-500 disabled:opacity-40" title="Mark verified">
             <ShieldCheck size={13} />
+          </button>
+        )}
+        {canWrite && row.status !== 'received' && (
+          <button onClick={() => reopenApp(row)} disabled={busyId === row.id} className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 disabled:opacity-40" title="Reopen (undo decision)">
+            <RotateCcw size={13} />
+          </button>
+        )}
+        {canWrite && (
+          <button onClick={() => deleteApp(row)} disabled={busyId === row.id} className="p-1.5 rounded-lg hover:bg-red-50 text-red-600 disabled:opacity-40" title="Delete application">
+            <Trash2 size={13} />
           </button>
         )}
         {canWrite && !['approved', 'rejected', 'rejected_other_platform', 'blacklisted'].includes(row.status) && (
@@ -388,6 +421,8 @@ export default function AdminAmbApplications() {
               </>
             ) : (
               <>
+                <FormField label="Status"><select className={inputCls} value={editValues.status || ''} onChange={e => setEditValues(p => ({ ...p, status: e.target.value }))}>{STATUSES.map(x => <option key={x} value={x}>{x}</option>)}</select></FormField>
+                <FormField label="Gender"><select className={inputCls} value={editValues.gender || ''} onChange={e => setEditValues(p => ({ ...p, gender: e.target.value }))}><option>Female</option><option>Male</option></select></FormField>
                 <FormField label="Full name"><input className={inputCls} value={editValues.fullName || ''} onChange={e => setEditValues(p => ({ ...p, fullName: e.target.value }))} /></FormField>
                 <FormField label="City"><input className={inputCls} value={editValues.city || ''} onChange={e => setEditValues(p => ({ ...p, city: e.target.value }))} /></FormField>
                 <FormField label="Department">
