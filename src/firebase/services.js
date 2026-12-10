@@ -552,8 +552,11 @@ export const ambApplicationsService = {
       jobs.push(ambBlacklistService.remove(await sha256Hex(normalizeEmail(app.email))))
       jobs.push(ambBlacklistService.remove(await sha256Hex(normalizeWhatsApp(app.whatsapp))))
     }
-    if (!keepKey && app.email) jobs.push(deleteDoc(doc(db, COLS.ambApplicantKeys, `email_${await sha256Hex(normalizeEmail(app.email))}`)))
     await Promise.all(jobs)
+    // Frees the email for re-applying; needs the updated firestore.rules (delete on ambApplicantKeys). Ignored if rules are not yet published.
+    if (!keepKey && app.email) {
+      try { await deleteDoc(doc(db, COLS.ambApplicantKeys, `email_${await sha256Hex(normalizeEmail(app.email))}`)) } catch (e) { console.warn('applicant key not deleted', e?.code) }
+    }
   },
   reject: (id, reason) => update(COLS.ambApplications, id, { status: 'rejected', rejectionReason: reason || '' }),
   // "Reject & blacklist" — writes hashed email + WhatsApp to `ambBlacklist`
