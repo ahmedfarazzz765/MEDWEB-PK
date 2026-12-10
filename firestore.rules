@@ -484,7 +484,8 @@ service cloud.firestore {
     match /ambApplicantKeys/{id} {
       allow get, list: if isAdmin();
       allow create: if request.resource.data.keys().hasOnly(['createdAt']);
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if canWrite();
     }
 
     // ── ambVotes — PRIVATE: admin read; create-only for the public with
