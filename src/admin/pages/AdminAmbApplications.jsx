@@ -263,9 +263,14 @@ export default function AdminAmbApplications() {
         activityLogService.log('amb_application_rejected_blacklisted', { applicationId: row.id, reason: rejectReason.trim() })
         toast.success('Rejected and blacklisted.')
       } else {
-        await ambApplicationsService.reject(row.id, rejectReason.trim())
-        activityLogService.log('amb_application_rejected', { applicationId: row.id, reason: rejectReason.trim() })
-        toast.success('Rejected.')
+        // Plain reject = release: record kept in the activity log, application
+        // removed so the applicant can submit a corrected form again.
+        activityLogService.log('amb_application_rejected', {
+          applicationId: row.id, reason: rejectReason.trim(), name: row.fullName, email: row.email,
+          whatsapp: row.whatsapp, role: row.roleTitle || row.role, university: row.universityName || row.universityOther || '',
+        })
+        await ambApplicationsService.remove(row.id, row)
+        toast.success('Rejected — applicant can apply again.')
       }
 
       const emailCfg = await loadEmailConfig()
@@ -361,6 +366,19 @@ export default function AdminAmbApplications() {
           <h1 className="text-xl font-black text-[#1a1a1a]">Ambassador Applications</h1>
           <p className="text-sm text-gray-500">Forms A-G — review, approve, reject, approve leadership candidates to the ballot.</p>
         </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-4">
+        {[{ key: 'All', title: 'All forms' }, ...AMB_ROLES].map(r => {
+          const n = r.key === 'All' ? enriched.length : enriched.filter(x => x.role === r.key).length
+          const on = roleFilter === r.key
+          return (
+            <button key={r.key} onClick={() => setRoleFilter(r.key)}
+              className={`text-sm font-semibold px-3.5 py-2 rounded-xl border transition-colors ${on ? 'bg-[#1655c3] text-white border-[#1655c3]' : 'bg-white text-gray-600 border-gray-200 hover:border-[#1655c3]'}`}>
+              {r.title} <span className={`ml-1 text-xs ${on ? 'text-blue-100' : 'text-gray-400'}`}>{n}</span>
+            </button>
+          )
+        })}
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
