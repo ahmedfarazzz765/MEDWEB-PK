@@ -4,7 +4,7 @@
 import {
   collection, doc, addDoc, setDoc, updateDoc, deleteDoc,
   getDocs, getDoc, query, where, orderBy, limit, startAfter,
-  serverTimestamp, increment, onSnapshot, runTransaction, getCountFromServer, Timestamp,
+  serverTimestamp, increment, onSnapshot, runTransaction, writeBatch, getCountFromServer, Timestamp,
 } from 'firebase/firestore'
 import { db, auth } from './config'
 import { sha256Hex, normalizeWhatsApp, normalizeEmail } from '../lib/ambCrypto'
@@ -503,18 +503,23 @@ export const ambApplicationsService = {
   submit: async ({ whatsappHash, emailHash, data }) => {
     const appRef = doc(db, COLS.ambApplications, `app_${whatsappHash}`)
     const keyRef = doc(db, COLS.ambApplicantKeys, `email_${emailHash}`)
-    await runTransaction(db, async tx => {
-      const [appSnap, keySnap] = await Promise.all([tx.get(appRef), tx.get(keyRef)])
-      if (appSnap.exists()) throw new Error('An application already exists for this WhatsApp number.')
-      if (keySnap.exists()) throw new Error('An application already exists for this email address.')
-      tx.set(keyRef, { createdAt: serverTimestamp() })
-      tx.set(appRef, {
-        ...data,
-        status: data.status || 'received',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      })
+    // Public users cannot read these docs (rules: get = admin only), so no
+    // pre-read. Duplicates are blocked by the rules: re-creating an existing
+    // doc id counts as an update, which is denied for the public.
+    const batch = writeBatch(db)
+    batch.set(keyRef, { createdAt: serverTimestamp() })
+    batch.set(appRef, {
+      ...data,
+      status: data.status || 'received',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     })
+    try {
+      await batch.commit()
+    } catch (e) {
+      if (e?.code === 'permission-denied') throw new Error('An application already exists for this WhatsApp number or email address, or the form data was rejected. Please contact MEDWEB if you have not applied before.')
+      throw e
+    }
     return appRef.id
   },
   // ── Admin reads/writes (docs/ambassador-spec.md, "Admin panel" #1-#2) ──
