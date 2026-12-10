@@ -535,6 +535,26 @@ export const ambApplicationsService = {
   // "approve" action on non-leadership roles (D-G), which don't go through
   // the ballot-minting transaction below.
   setStatus: (id, status, extra = {}) => update(COLS.ambApplications, id, { status, ...extra }),
+  // Admin: undo any decision — back to 'received'; lifts blacklist; pulls ballot entry.
+  reopen: async (id, app) => {
+    await ambApplicationsService._cleanup(app, { keepKey: true })
+    await update(COLS.ambApplications, id, { status: 'received', rejectionReason: '', candidateId: '', ballotId: '' })
+  },
+  // Admin: delete application fully (frees WhatsApp/email to apply again).
+  remove: async (id, app) => {
+    await ambApplicationsService._cleanup(app, { keepKey: false })
+    await deleteDoc(doc(db, COLS.ambApplications, id))
+  },
+  _cleanup: async (app, { keepKey }) => {
+    const jobs = []
+    if (app.ballotId) jobs.push(deleteDoc(doc(db, COLS.ambBallot, app.ballotId)))
+    if (app.status === 'blacklisted') {
+      jobs.push(ambBlacklistService.remove(await sha256Hex(normalizeEmail(app.email))))
+      jobs.push(ambBlacklistService.remove(await sha256Hex(normalizeWhatsApp(app.whatsapp))))
+    }
+    if (!keepKey && app.email) jobs.push(deleteDoc(doc(db, COLS.ambApplicantKeys, `email_${await sha256Hex(normalizeEmail(app.email))}`)))
+    await Promise.all(jobs)
+  },
   reject: (id, reason) => update(COLS.ambApplications, id, { status: 'rejected', rejectionReason: reason || '' }),
   // "Reject & blacklist" — writes hashed email + WhatsApp to `ambBlacklist`
   // (reusing ambCrypto's normalize/hash helpers, same as the public
@@ -637,18 +657,16 @@ export const ambVotesService = {
   submit: async ({ electionId, pool, whatsappHash, emailHash, data }) => {
     const voteRef = doc(db, COLS.ambVotes, `vote_${electionId}_${pool}_${whatsappHash}`)
     const keyRef = doc(db, COLS.ambVoterKeys, `email_${electionId}_${pool}_${emailHash}`)
-    await runTransaction(db, async tx => {
-      const [voteSnap, keySnap] = await Promise.all([tx.get(voteRef), tx.get(keyRef)])
-      if (voteSnap.exists()) throw new Error('This WhatsApp number has already voted for this post.')
-      if (keySnap.exists()) throw new Error('This email address has already voted for this post.')
-      tx.set(keyRef, { createdAt: serverTimestamp() })
-      tx.set(voteRef, {
-        ...data,
-        electionId,
-        pool,
-        createdAt: serverTimestamp(),
-      })
-    })
+    // No pre-read (public cannot read these docs); the rules block duplicates.
+    const batch = writeBatch(db)
+    batch.set(keyRef, { createdAt: serverTimestamp() })
+    batch.set(voteRef, { ...data, electionId, pool, createdAt: serverTimestamp() })
+    try {
+      await batch.commit()
+    } catch (e) {
+      if (e?.code === 'permission-denied') throw new Error('This WhatsApp number or email has already voted for this post, or voting is closed.')
+      throw e
+    }
     return voteRef.id
   },
   // ── Admin reads (Results screen) ──
