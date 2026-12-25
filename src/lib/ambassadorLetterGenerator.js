@@ -7,6 +7,7 @@
 // then wraps that image into a downloadable PDF via jsPDF. No server needed.
 
 import jsPDF from 'jspdf'
+import { displayAppointmentRole } from './ambassadorAppointments.js'
 import html2canvas from 'html2canvas'
 
 function loadImage(url) {
@@ -27,8 +28,8 @@ function fillTokens(text, ambassador) {
     name: ambassador.name || '',
     code: ambassador.ambCode || '',
     university: ambassador.university || '',
-    role: ambassador.rank || 'Ambassador',
-    rank: ambassador.rank || 'Ambassador',
+    role: displayAppointmentRole(ambassador),
+    rank: displayAppointmentRole(ambassador),
     degreeProgram: ambassador.degreeProgram || '',
     semester: ambassador.semester || '',
     city: ambassador.city || '',
@@ -40,7 +41,7 @@ function fillTokens(text, ambassador) {
   // admins may already have saved from before letters supported a full
   // admin-authored body — without this, {{name}} would only have its inner
   // {name} replaced, leaving stray outer braces like "{Ahmed Raza}" behind.
-  return String(text || '').replace(/\{\{?(\w+)\}?\}/g, (match, key) => (key in values ? values[key] : match))
+  return String(text || '').replace(/\{\{?(\w+)\}?\}/g, (match, key) => (key in values ? String(values[key]).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) : match))
 }
 
 // Rasterizes the letter body's rich HTML (bold/highlight/italic/lists/

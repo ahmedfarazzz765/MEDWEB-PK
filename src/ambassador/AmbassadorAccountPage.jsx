@@ -4,6 +4,7 @@ import AmbassadorLayout from './AmbassadorLayout'
 import useAmbassador from './useAmbassador'
 import CourseReferralPanel from '../components/CourseReferralPanel'
 import { settingsService } from '../firebase/services'
+import { displayAppointmentRole } from '../lib/ambassadorAppointments'
 import { downloadAmbassadorLetter } from '../lib/ambassadorLetterGenerator'
 
 const titles = { profile: 'My Profile', card: 'Ambassador Card', 'referral-link': 'Referral Links', referrals: 'My Referrals' }
@@ -16,7 +17,7 @@ export default function AmbassadorAccountPage({ navKey }) {
 
   const fields = [
     ['Name', ambassador.name], ['Ambassador code', ambassador.ambCode || ambassador.referralCode],
-    ['University', ambassador.university], ['Degree programme', ambassador.degreeProgram],
+    ['Assigned role', displayAppointmentRole(ambassador)], ['University', ambassador.university], ['Degree programme', ambassador.degreeProgram],
     ['Semester', ambassador.semester], ['Status', ambassador.status],
   ]
   const getLetter = async () => {

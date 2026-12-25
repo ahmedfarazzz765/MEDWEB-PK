@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowLeft, MapPin, GraduationCap, BookOpen, CalendarDays, Star, ShieldCheck, Download, FileText, Lock, Linkedin, Instagram, Facebook, MessageCircle, ImageOff } from 'lucide-react'
 import { ambassadorsService, settingsService } from '../firebase/services'
+import { displayAppointmentRole } from '../lib/ambassadorAppointments'
 import { downloadAmbassadorLetter } from '../lib/ambassadorLetterGenerator'
 import Navbar from '../components/Navbar'
 import Footer from '../sections/Footer'
@@ -140,7 +141,7 @@ export default function AmbassadorProfilePage() {
           <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-sm text-white/80 hover:text-white mb-6 transition-colors">
             <ArrowLeft size={16} /> Back
           </button>
-          <span className="inline-block text-[11px] font-bold text-white bg-white/20 px-3 py-1 rounded-full mb-4">{ambassador.rank || 'Ambassador'}</span>
+          <span className="inline-block text-[11px] font-bold text-white bg-white/20 px-3 py-1 rounded-full mb-4">{displayAppointmentRole(ambassador)}</span>
           <h1 className="text-white font-black text-3xl sm:text-4xl leading-tight">{ambassador.name}</h1>
         </div>
       </div>
@@ -204,7 +205,7 @@ export default function AmbassadorProfilePage() {
 
             {/* 3. Rank + star Ranking (stars only shown once there's a real one) */}
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-[#1655c3]">{ambassador.rank || 'Ambassador'}</span>
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-[#1655c3]">{displayAppointmentRole(ambassador)}</span>
               {stars > 0 && (
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map(n => <Star key={n} size={16} className={n <= stars ? 'text-amber-400 fill-amber-400' : 'text-gray-200 fill-gray-200'} />)}

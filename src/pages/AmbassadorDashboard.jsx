@@ -7,6 +7,7 @@ import {
   Linkedin, MessageCircle as WhatsAppIcon, Instagram, Phone, Mail, Globe, Megaphone,
 } from 'lucide-react'
 import { webinarsService, ambassadorRanksService } from '../firebase/services'
+import { displayAppointmentRole } from '../lib/ambassadorAppointments'
 import { computeAmbassadorRank, DEFAULT_RANK_THRESHOLDS } from '../lib/ambassadorRank'
 import { useSiteSettings } from '../hooks/useSiteSettings'
 import AmbassadorLayout from '../ambassador/AmbassadorLayout'
@@ -144,7 +145,7 @@ export default function AmbassadorDashboard() {
                 <span className="inline-block text-[10px] font-bold tracking-wider px-3 py-1 rounded-full bg-[#64ac37] text-white mb-2">MEDWEB AMBASSADOR</span>
                 <div className="font-black text-2xl sm:text-3xl truncate">{ambassador.name}</div>
                 <div className="flex items-center gap-1.5 mt-1.5 text-white/85 text-sm">
-                  <User size={14} /> {rank}
+                  <User size={14} /> {displayAppointmentRole(ambassador)}
                 </div>
                 <div className="inline-flex items-center gap-1.5 mt-2.5 bg-[#0B1220]/40 px-3 py-1.5 rounded-full text-xs font-bold">
                   <CreditCard size={13} /> {ambassador.ambCode || ambassador.referralCode || '—'}
@@ -166,7 +167,7 @@ export default function AmbassadorDashboard() {
           <StatCard icon={Users} label="Total Points" value={points.toLocaleString()} accent={{ bg: '#e6f7ec', color: '#2f9e58' }} />
           <StatCard icon={Star} label="This Month" value={pointsThisMonth.toLocaleString()} accent={{ bg: '#eff6ff', color: '#1655c3' }} />
           <StatCard icon={Trophy}
-            label={nextRank ? `Points to Reach ${nextRank}` : 'Rank Achieved 🎉'}
+            label={nextRank ? `Points to Reach ${nextRank}` : 'Referral Rank Achieved 🎉'}
             value={nextRank ? pointsToNext.toLocaleString() : '🏆'}
             accent={{ bg: '#fff8e6', color: '#d97706' }}
             progressPct={nextRank ? progressPct : undefined}
@@ -175,7 +176,7 @@ export default function AmbassadorDashboard() {
         </div>
         {nextRank && (
           <p className="text-xs text-gray-500 -mt-2 px-1">
-            🎯 <span className="font-bold text-[#1a1a1a]">{pointsToNext} more referral{pointsToNext === 1 ? '' : 's'}</span> to unlock <span className="font-bold text-[#1655c3]">{nextRank}</span>.
+            🎯 <span className="font-bold text-[#1a1a1a]">{pointsToNext} more referral{pointsToNext === 1 ? '' : 's'}</span> to unlock referral rank <span className="font-bold text-[#1655c3]">{nextRank}</span>.
           </p>
         )}
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { ArrowRight, Trophy, Users, Star } from 'lucide-react'
+import { displayAppointmentRole } from '../lib/ambassadorAppointments'
 import { useSiteData } from '../hooks/useSiteData'
 import SectionHeading from '../components/SectionHeading'
 import InfiniteMarquee from '../components/InfiniteMarquee'
@@ -46,7 +47,7 @@ export function AmbassadorCard({ a }) {
         : <div className="w-20 h-20 rounded-full bg-[#1655c3] flex items-center justify-center text-white font-bold text-2xl ring-4 ring-white shadow-md">{a.name?.charAt(0)}</div>
       }
       <h3 className="mt-4 text-sm font-bold text-[#1a1a1a]">{a.name}</h3>
-      <p className="text-xs text-gray-500 mt-0.5">{a.university || a.rank}</p>
+      <p className="text-xs font-semibold text-[#1655c3] mt-1">{displayAppointmentRole(a)}</p>{a.university&&<p className="text-xs text-gray-500 mt-0.5">{a.university}</p>}
       {stars > 0 && (
         <div className="mt-3">
           <StarRating count={stars} />
