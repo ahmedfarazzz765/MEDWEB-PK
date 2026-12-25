@@ -30,7 +30,7 @@ jobs:
       - name: Install repository dependencies
         run: npm ci
       - name: Referral unit tests
-        run: node --test tests/courseReferrals.test.js
+        run: node --test tests/courseReferrals.test.js tests/deployReferralRules.test.js
       - name: Production bundle build (no live Firebase credentials)
         env:
           VITE_FIREBASE_API_KEY: demo-review-not-a-real-key
