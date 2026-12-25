@@ -33,7 +33,7 @@ const other = () => db('other', 'other@example.test')
 const anon = () => env.unauthenticatedContext().firestore()
 before(async () => {
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('FIRESTORE_EMULATOR_HOST is required; refusing to connect to a live project.')
-  env = await initializeTestEnvironment({ projectId, firestore: { rules: fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } })
+  env = await initializeTestEnvironment({ projectId, firestore: { rules: fs.readFileSync(process.env.MEDWEB_REVIEW_RULES_FILE || new URL('../firestore.rules', import.meta.url), 'utf8') } })
   await env.clearFirestore()
   await env.withSecurityRulesDisabled(async ctx => {
     const fixtureDb = ctx.firestore()

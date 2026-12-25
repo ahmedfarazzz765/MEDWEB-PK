@@ -12,10 +12,12 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 20
       - name: Install Dependencies
         run: npm install
       - name: Build Project
@@ -85,12 +87,36 @@ jobs:
       # that exists on the server but not in this build (e.g. an asset
       # from a previous Vite content-hash) is left alone rather than
       # removed.
-      # The referral UI and backend rules must be released together. A mismatch
-      # with both the audited original and new rules aborts the frontend release.
-      - name: Verify and release compatible Firestore rules
+      # Existing live rules may have additional unrelated changes. Preserve
+      # those only via a conflict-free three-way reconciliation, then test
+      # the exact candidate privately in a demo emulator before release.
+      - name: Set up Java for Firestore emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated rule-test dependencies
+        run: |
+          npm install --no-save --package-lock=false @firebase/rules-unit-testing@3.0.3
+          npx --yes firebase-tools@13.35.1 --version
+      - name: Prepare compatible Firestore rules privately
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: node scripts/deploy-referral-rules.js
+        run: node scripts/deploy-referral-rules.js prepare
+      - name: Emulator test the reconciled candidate
+        env:
+          MEDWEB_REVIEW_RULES_FILE: ${{ runner.temp }}/medweb-referral-release/candidate.rules
+        run: |
+          if npx --yes firebase-tools@13.35.1 emulators:exec --only firestore --project demo-medweb-referral-review --config firebase.review.json "node --test tests/firestoreReferralRules.test.js" >"$RUNNER_TEMP/medweb-referral-release/emulator.log" 2>&1; then
+            echo "Reconciled Firestore candidate passed all emulator checks."
+          else
+            echo "Reconciled candidate failed emulator checks; no release published."
+            exit 1
+          fi
+      - name: Verify and release tested Firestore rules
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/deploy-referral-rules.js publish
       - name: Deploy to Hostinger via lftp
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
