@@ -157,7 +157,8 @@ service cloud.firestore {
         );
     }
     match /ambassadorInvites/{id} {
-      allow get: if true;
+      // A claimed invite may contain a private email and its token can be known.
+      allow get: if resource.data.claimed == false || isAdmin() || (isSignedIn() && resource.data.get('claimedBy', '') == request.auth.uid);
       allow list: if false;
       allow update: if isSignedIn() && resource.data.claimed == false
         && resource.data.email == request.auth.token.email.lower()
@@ -191,7 +192,8 @@ service cloud.firestore {
       );
     }
     match /courseCollaboratorInvites/{id} {
-      allow get: if true;
+      // A claimed invite may contain a private email and its token can be known.
+      allow get: if resource.data.claimed == false || isAdmin() || (isSignedIn() && resource.data.get('claimedBy', '') == request.auth.uid);
       allow list: if isAdmin();
       allow create, delete: if canWrite();
       allow update: if isSignedIn() && resource.data.claimed == false

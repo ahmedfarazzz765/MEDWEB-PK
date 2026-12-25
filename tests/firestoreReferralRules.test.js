@@ -5,6 +5,8 @@ import fs from 'node:fs'
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 
+import { updateCourseEnrollmentStatus } from '../src/firebase/courseReferralLedger.js'
+
 let env
 const projectId = 'demo-medweb-referral-review'
 const ref = (db, path) => doc(db, path)
@@ -20,7 +22,7 @@ const fixture = {
   'courseCollaboratorInvites/ctoken': { collaboratorId: 'c1', email: 'partner@example.test', claimed: false },
   'courseReferralCredits/enr1': { ownerUid: 'partner', partnerId: 'c1', courseId: 'course1', amount: 300, status: 'Approved' },
   'courseReferralCredits/enr2': { ownerUid: 'other', partnerId: 'c2', courseId: 'course1', amount: 900, status: 'Approved' },
-  'courses/course1': { title: 'Demo Course', type: 'Paid', status: 'Active', enrollmentSeq: 0 },
+  'courses/course1': { title: 'Demo Course', type: 'Paid', status: 'Active', enrollmentSeq: 0, collaboratorReferralAmount: 300, ambassadorReferralAmount: 500, referralCollaboratorIds: ['c1'] },
   'ambBallot/old': { candidate: 'Historic record' },
 }
 const db = (uid, email) => env.authenticatedContext(uid, { email }).firestore()
@@ -34,8 +36,9 @@ before(async () => {
   env = await initializeTestEnvironment({ projectId, firestore: { rules: fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } })
   await env.clearFirestore()
   await env.withSecurityRulesDisabled(async ctx => {
-    const batch = writeBatch(ctx.firestore())
-    for (const [path, value] of Object.entries(fixture)) batch.set(ref(ctx.firestore(), path), value)
+    const fixtureDb = ctx.firestore()
+    const batch = writeBatch(fixtureDb)
+    for (const [path, value] of Object.entries(fixture)) batch.set(ref(fixtureDb, path), value)
     await batch.commit()
   })
 })
@@ -87,6 +90,8 @@ test('ambassador invitation must be claimed atomically by the invited email; rep
   await assertFails(updateDoc(ref(amb, 'ambassadors/amb1'), { authUid: 'amb', hasLogin: true, referralCode: 'DEMO', inviteToken: 'ambtoken' }))
   await assertSucceeds(claim(amb, 'amb'))
   await assertFails(claim(amb, 'amb'))
+  await assertFails(getDoc(ref(anon(), 'ambassadorInvites/ambtoken')))
+  await assertSucceeds(getDoc(ref(amb, 'ambassadorInvites/ambtoken')))
 })
 test('collaborator profile is private, linked in a one-time atomic invitation claim', async () => {
   function claim(d, uid) {
@@ -103,4 +108,34 @@ test('collaborator profile is private, linked in a one-time atomic invitation cl
   const own = await assertSucceeds(getDocs(query(collection(partner(), 'courseCollaborators'), where('authUid', '==', 'partner'))))
   assert.equal(own.size, 1)
   await assertFails(claim(partner(), 'partner'))
+  await assertFails(getDoc(ref(anon(), 'courseCollaboratorInvites/ctoken')))
+  await assertSucceeds(getDoc(ref(partner(), 'courseCollaboratorInvites/ctoken')))
+})
+
+test('actual enrollment service credits only admin approval, snapshots rate, deduplicates and revokes', async () => {
+  const admin = editor()
+  const caseId = 'actual-ledger'
+  await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/' + caseId), { courseId: 'course1', courseTitle: 'Demo Course', status: 'Pending', courseReferralCode: 'C.c1' }))
+  assert.equal((await getDoc(ref(admin, 'courseReferralCredits/' + caseId))).exists(), false)
+  await assertFails(updateCourseEnrollmentStatus(partner(), caseId, 'Approved'))
+  await assertSucceeds(updateCourseEnrollmentStatus(admin, caseId, 'Approved'))
+  const credit = () => getDoc(ref(admin, 'courseReferralCredits/' + caseId))
+  const enrollment = () => getDoc(ref(admin, 'courseEnrollments/' + caseId))
+  assert.equal((await credit()).data().amount, 300)
+  assert.equal((await credit()).data().ownerUid, 'partner')
+  assert.equal((await enrollment()).data().referralCommission, 300)
+  await assertSucceeds(updateDoc(ref(admin, 'courses/course1'), { collaboratorReferralAmount: 999 }))
+  await assertSucceeds(updateCourseEnrollmentStatus(admin, caseId, 'Approved'))
+  assert.equal((await credit()).data().amount, 300)
+  await assertSucceeds(updateCourseEnrollmentStatus(admin, caseId, 'Rejected'))
+  assert.equal((await credit()).data().status, 'Revoked')
+  assert.equal((await enrollment()).data().referralCommission, null)
+})
+test('unassigned collaborator and malformed referral cannot receive credit', async () => {
+  const admin = editor()
+  for (const [id, claim] of [['unassigned', 'C.c2'], ['malformed', 'C.x/y']]) {
+    await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/' + id), { courseId: 'course1', status: 'Pending', courseReferralCode: claim }))
+    await assertSucceeds(updateCourseEnrollmentStatus(admin, id, 'Approved'))
+    assert.equal((await getDoc(ref(admin, 'courseReferralCredits/' + id))).exists(), false)
+  }
 })
