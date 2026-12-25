@@ -3,6 +3,7 @@ import { Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import TextAlign from '@tiptap/extension-text-align'
+import { TextStyle, FontSize } from '@tiptap/extension-text-style'
 import {
   Bold, Italic, Highlighter, List, AlignLeft, AlignCenter, AlignRight, AlignJustify,
 } from 'lucide-react'
@@ -41,12 +42,14 @@ const LINE_HEIGHTS = [
   { label: 'Double', value: '2' },
 ]
 
+const FONT_SIZES = Array.from({ length: 53 }, (_, i) => `${i + 8}px`)
+
 const btnCls = active =>
   `p-2 rounded-lg transition-colors ${active ? 'bg-[#1655c3] text-white' : 'text-gray-600 hover:bg-gray-100'}`
 
 // Rich-text editor for the Ambassador Letter body. A deliberately smaller
 // toolbar than the blog RichTextEditor.jsx (bold/highlight/italic/line
-// spacing/bullets/alignment only) — this is one formal letter body, not a
+// spacing/bullets/alignment/font size only) — this is one formal letter body, not a
 // blog post, so headings/links/images/blockquotes don't apply here.
 // {name}/{code}/etc. placeholders are just plain text inside the editor —
 // fillTokens() in ambassadorLetterGenerator.js substitutes them by regex
@@ -56,10 +59,13 @@ export default function LetterBodyRichEditor({ value, onChange, onBlur }) {
     extensions: [
       StarterKit.configure({ heading: false }),
       Highlight,
+      TextStyle,
+      FontSize,
       TextAlign.configure({ types: ['paragraph', 'listItem'], alignments: ['left', 'center', 'right', 'justify'] }),
       LineHeight,
     ],
     content: value || '',
+    shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: {
         class: 'letter-body min-h-[200px] px-4 py-3 focus:outline-none',
@@ -69,12 +75,28 @@ export default function LetterBodyRichEditor({ value, onChange, onBlur }) {
     // keystroke; the actual Firestore write only happens on blur, same
     // cadence as the plain textarea this replaced.
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
-    onBlur: () => onBlur?.(),
+    onBlur: ({ editor }) => onBlur?.(editor.getHTML()),
   })
 
   if (!editor) return null
 
   const activeLineHeight = LINE_HEIGHTS.find(l => editor.isActive('paragraph', { lineHeight: l.value }))?.value || '1'
+  const activeFontSize = editor.getAttributes('textStyle').fontSize || ''
+  const fontSizes = activeFontSize && !FONT_SIZES.includes(activeFontSize)
+    ? [activeFontSize, ...FONT_SIZES] : FONT_SIZES
+
+  const changeFontSize = event => {
+    const size = event.target.value
+    const before = editor.getHTML()
+    const chain = editor.chain().focus()
+    if (size) chain.setFontSize(size).run()
+    else chain.unsetFontSize().run()
+    // Selecting a native dropdown can blur the editor *before* the mark is
+    // applied. Persist the actual post-command HTML as well, so the change
+    // is saved even if the admin immediately closes the page.
+    const after = editor.getHTML()
+    if (after !== before) onBlur?.(after)
+  }
 
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden bg-gray-50">
@@ -92,6 +114,20 @@ export default function LetterBodyRichEditor({ value, onChange, onBlur }) {
         <button type="button" onClick={() => editor.chain().focus().setTextAlign('justify').run()} className={btnCls(editor.isActive({ textAlign: 'justify' }))} title="Justify"><AlignJustify size={15} /></button>
 
         <div className="w-px h-6 bg-gray-200 mx-1" />
+
+        <label className="flex items-center gap-1 text-xs text-gray-600">
+          Font size
+          <select
+            aria-label="Font size"
+            title="Change selected text size (px)"
+            value={activeFontSize}
+            onChange={changeFontSize}
+            className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white cursor-pointer"
+          >
+            <option value="">Default</option>
+            {fontSizes.map(size => <option key={size} value={size}>{size}</option>)}
+          </select>
+        </label>
 
         <select
           value={activeLineHeight}
