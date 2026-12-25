@@ -33,3 +33,10 @@ test('overlapping live and reviewed changes are never auto-published', () => {
   const base='a\nb\nc\n'
   assert.throws(()=>reconcileRules(base.replace('b\n','LIVE\n'),base,base.replace('b\n','NEW\n')),/overlap/)
 })
+
+import { selectManuallyReviewedCandidate } from '../scripts/deploy-referral-rules.js'
+test('manual reconciliation accepts only the exact reviewed live fingerprint or already-deployed target', () => {
+  assert.equal(selectManuallyReviewedCandidate(hashRules(old), next, hashRules(old)), next)
+  assert.equal(selectManuallyReviewedCandidate(hashRules(next), next, hashRules(old)), next)
+  assert.throws(() => selectManuallyReviewedCandidate(hashRules('unexpected'), next, hashRules(old)), /changed after manual review/)
+})

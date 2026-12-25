@@ -12,6 +12,8 @@ const PROJECT = 'medwebadmin'
 // Reviewed original master c1e133b46809c6c2f272514892569e05c8fb179d.
 const BASE_COMMIT = 'c1e133b46809c6c2f272514892569e05c8fb179d'
 const REVIEWED_BASE = '4f1407c5fb587ba0056327a25f5a98c5df41a23e30f1a19a39dbd6d4de6754a3'
+// Production rules inspected in the Firebase Console on 2026-12-25.
+const REVIEWED_LIVE_BASE = '4e34bbcc391d49c22669ea3e432d8abdcbb1a6b51779e5c9b302b9de5176692a'
 export const hashRules = text => createHash('sha256').update(text.replace(/\r\n/g, '\n').trim()).digest('hex')
 
 function fingerprint(ruleset) {
@@ -63,15 +65,22 @@ export function reconcileRules(live, base, target) {
   } finally { rmSync(dir, { recursive:true, force:true }) }
 }
 
+export function selectManuallyReviewedCandidate(liveHash, target, reviewedLiveHash = REVIEWED_LIVE_BASE) {
+  if (liveHash !== reviewedLiveHash && liveHash !== hashRules(target)) {
+    throw new Error('Production rules changed after manual review; release stopped. No rules published.')
+  }
+  return target
+}
+
 export async function prepareReconciliation(service, base, target, dir) {
   if (hashRules(base) !== REVIEWED_BASE) throw new Error('Reviewed base fingerprint is incorrect; release stopped.')
   const previous = await service.getFirestoreRuleset()
   const liveHash = fingerprint(previous)
-  const candidate = reconcileRules(previous.source[0].content, base, target)
+  const candidate = selectManuallyReviewedCandidate(liveHash, target)
   mkdirSync(dir, { recursive:true, mode:0o700 })
   writeFileSync(join(dir,'candidate.rules'), candidate, { mode:0o600 })
   writeFileSync(join(dir,'snapshot.json'), JSON.stringify({name:previous.name, liveHash, candidateHash:hashRules(candidate)}), { mode:0o600 })
-  console.log('Reconciled reviewed changes with live rules without overlapping edits. Candidate will undergo emulator tests before publish.')
+  console.log('Exact manually reviewed production baseline verified. Candidate will undergo emulator tests before publish.')
 }
 
 export async function publishReconciliation(service, dir) {

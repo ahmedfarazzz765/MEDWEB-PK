@@ -22,7 +22,7 @@ const fixture = {
   'courseCollaboratorInvites/ctoken': { collaboratorId: 'c1', email: 'partner@example.test', claimed: false },
   'courseReferralCredits/enr1': { ownerUid: 'partner', partnerId: 'c1', courseId: 'course1', amount: 300, status: 'Approved' },
   'courseReferralCredits/enr2': { ownerUid: 'other', partnerId: 'c2', courseId: 'course1', amount: 900, status: 'Approved' },
-  'courses/course1': { title: 'Demo Course', type: 'Paid', status: 'Active', enrollmentSeq: 0, collaboratorReferralAmount: 300, ambassadorReferralAmount: 500, referralCollaboratorIds: ['c1'] },
+  'courses/course1': { title: 'Demo Course', type: 'Paid', status: 'Active', enrollmentSeq: 0, originalPrice: 5000, collaboratorReferralAmount: 300, ambassadorReferralAmount: 500, referralCollaboratorIds: ['c1'] },
   'ambBallot/old': { candidate: 'Historic record' },
 }
 const db = (uid, email) => env.authenticatedContext(uid, { email }).firestore()
@@ -60,9 +60,9 @@ test('old election data is admin-only and voting cannot be recreated', async () 
   }
 })
 test('anonymous enrollment is pending only; public counter increment is narrow', async () => {
-  await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/new'), { courseId: 'course1', status: 'Pending', courseReferralCode: 'C.c1' }))
-  await assertFails(setDoc(ref(anon(), 'courseEnrollments/fake'), { courseId: 'course1', status: 'Approved', courseReferralCode: 'C.c1' }))
-  await assertFails(setDoc(ref(anon(), 'courseEnrollments/fake2'), { courseId: 'course1', status: 'Pending', referralCommission: 1000 }))
+  await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/new'), { courseId: 'course1', email: 'student@example.test', amountDue: 5000, status: 'Pending', courseReferralCode: 'C.c1' }))
+  await assertFails(setDoc(ref(anon(), 'courseEnrollments/fake'), { courseId: 'course1', email: 'student@example.test', amountDue: 5000, status: 'Approved', courseReferralCode: 'C.c1' }))
+  await assertFails(setDoc(ref(anon(), 'courseEnrollments/fake2'), { courseId: 'course1', email: 'student@example.test', amountDue: 5000, status: 'Pending', referralCommission: 1000 }))
   await assertFails(updateDoc(ref(anon(), 'courseEnrollments/new'), { status: 'Approved' }))
   await assertSucceeds(updateDoc(ref(anon(), 'courses/course1'), { enrollmentSeq: 1 }))
   await assertFails(updateDoc(ref(anon(), 'courses/course1'), { enrollmentSeq: 10 }))
@@ -115,7 +115,7 @@ test('collaborator profile is private, linked in a one-time atomic invitation cl
 test('actual enrollment service credits only admin approval, snapshots rate, deduplicates and revokes', async () => {
   const admin = editor()
   const caseId = 'actual-ledger'
-  await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/' + caseId), { courseId: 'course1', courseTitle: 'Demo Course', status: 'Pending', courseReferralCode: 'C.c1' }))
+  await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/' + caseId), { courseId: 'course1', email: 'student@example.test', amountDue: 5000, courseTitle: 'Demo Course', status: 'Pending', courseReferralCode: 'C.c1' }))
   assert.equal((await getDoc(ref(admin, 'courseReferralCredits/' + caseId))).exists(), false)
   await assertFails(updateCourseEnrollmentStatus(partner(), caseId, 'Approved'))
   await assertSucceeds(updateCourseEnrollmentStatus(admin, caseId, 'Approved'))
@@ -134,8 +134,31 @@ test('actual enrollment service credits only admin approval, snapshots rate, ded
 test('unassigned collaborator and malformed referral cannot receive credit', async () => {
   const admin = editor()
   for (const [id, claim] of [['unassigned', 'C.c2'], ['malformed', 'C.x/y']]) {
-    await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/' + id), { courseId: 'course1', status: 'Pending', courseReferralCode: claim }))
+    await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/' + id), { courseId: 'course1', email: 'student@example.test', amountDue: 5000, status: 'Pending', courseReferralCode: claim }))
     await assertSucceeds(updateCourseEnrollmentStatus(admin, id, 'Approved'))
     assert.equal((await getDoc(ref(admin, 'courseReferralCredits/' + id))).exists(), false)
   }
+})
+
+test('production pricing and enrollment deadline remain enforced', async () => {
+  const enrollment = { courseId: 'course1', email: 'student@example.test', amountDue: 5000, status: 'Pending' }
+  await assertFails(setDoc(ref(anon(), 'courseEnrollments/wrong-price'), { ...enrollment, amountDue: 1 }))
+  await assertSucceeds(updateDoc(ref(editor(), 'courses/course1'), { registrationClosesAtMs: 1 }))
+  await assertFails(setDoc(ref(anon(), 'courseEnrollments/closed'), enrollment))
+  await assertSucceeds(updateDoc(ref(editor(), 'courses/course1'), { registrationClosesAtMs: 0 }))
+})
+test('uninvited accounts cannot manufacture admin privileges and invited roles cannot be elevated', async () => {
+  const attacker = db('attacker', 'attacker@example.test')
+  await assertFails(setDoc(ref(attacker, 'adminUsers/attacker@example.test'), { email:'attacker@example.test', role:'editor' }))
+  await assertFails(setDoc(ref(attacker, 'adminUsers/editor@example.test'), { email:'attacker@example.test', role:'editor' }))
+  await assertFails(setDoc(ref(attacker, 'adminInvites/fake'), { email:'attacker@example.test', role:'editor', claimed:false }))
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(ref(ctx.firestore(), 'adminInvites/valid'), { email:'invitee@example.test', name:'Invitee', role:'viewer', allowedSections:['courses'], claimed:false })
+  })
+  const invitee = db('invitee', 'invitee@example.test')
+  const data = { email:'invitee@example.test', name:'Invitee', inviteToken:'valid', allowedSections:['courses'] }
+  await assertFails(setDoc(ref(invitee, 'adminUsers/invitee@example.test'), { ...data, role:'editor' }))
+  await assertSucceeds(setDoc(ref(invitee, 'adminUsers/invitee@example.test'), { ...data, role:'viewer' }))
+  await assertSucceeds(updateDoc(ref(invitee, 'adminInvites/valid'), { claimed:true }))
+  await assertFails(setDoc(ref(invitee, 'courseReferralCredits/fake'), { ownerUid:'invitee', amount:999 }))
 })
