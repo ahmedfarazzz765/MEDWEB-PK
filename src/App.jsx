@@ -72,6 +72,7 @@ const AmbassadorLogin         = lazy(() => import('./pages/AmbassadorLogin'))
 const AmbassadorDashboard     = lazy(() => import('./pages/AmbassadorDashboard'))
 const RequireAmbassadorAuth   = lazy(() => import('./ambassador/RequireAmbassadorAuth'))
 const ComingSoonPage          = lazy(() => import('./ambassador/ComingSoonPage'))
+const AmbassadorAccountPage   = lazy(() => import('./ambassador/AmbassadorAccountPage'))
 
 // /news/:slug → /events/:slug — same slug, just carried over to the new
 // path (the `news` Firestore collection itself didn't move, only the
@@ -165,10 +166,10 @@ function App() {
         <Route path="/collaborator/invite/:token" element={<CollaboratorPortal />} />
         <Route path="/ambassador/login"       element={<AmbassadorLogin />} />
         <Route path="/ambassador/dashboard"   element={<RequireAmbassadorAuth><AmbassadorDashboard /></RequireAmbassadorAuth>} />
-        <Route path="/ambassador/profile"        element={<RequireAmbassadorAuth><ComingSoonPage navKey="profile" /></RequireAmbassadorAuth>} />
-        <Route path="/ambassador/card"           element={<RequireAmbassadorAuth><ComingSoonPage navKey="card" /></RequireAmbassadorAuth>} />
-        <Route path="/ambassador/referral-link"  element={<RequireAmbassadorAuth><ComingSoonPage navKey="referral-link" /></RequireAmbassadorAuth>} />
-        <Route path="/ambassador/referrals"      element={<RequireAmbassadorAuth><ComingSoonPage navKey="referrals" /></RequireAmbassadorAuth>} />
+        <Route path="/ambassador/profile"        element={<RequireAmbassadorAuth><AmbassadorAccountPage navKey="profile" /></RequireAmbassadorAuth>} />
+        <Route path="/ambassador/card"           element={<RequireAmbassadorAuth><AmbassadorAccountPage navKey="card" /></RequireAmbassadorAuth>} />
+        <Route path="/ambassador/referral-link"  element={<RequireAmbassadorAuth><AmbassadorAccountPage navKey="referral-link" /></RequireAmbassadorAuth>} />
+        <Route path="/ambassador/referrals"      element={<RequireAmbassadorAuth><AmbassadorAccountPage navKey="referrals" /></RequireAmbassadorAuth>} />
         <Route path="/ambassador/rewards"        element={<RequireAmbassadorAuth><ComingSoonPage navKey="rewards" /></RequireAmbassadorAuth>} />
         <Route path="/ambassador/help"           element={<RequireAmbassadorAuth><ComingSoonPage navKey="help" /></RequireAmbassadorAuth>} />
         <Route path="*" element={<NotFoundPage />} />
