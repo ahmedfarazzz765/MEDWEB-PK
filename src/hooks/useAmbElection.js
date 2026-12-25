@@ -44,12 +44,6 @@ function computeStatus(cfg) {
   const dates = { applicationsOpen, applicationsClose, votingStart, votingEnd }
   const daysLeft = target => (target ? Math.max(0, Math.ceil((target - now) / 86400000)) : null)
 
-  if (cfg.resultsPublished) {
-    return { status: 'results', ...dates, daysLeft: null }
-  }
-  if (votingStart && votingEnd && now >= votingStart && now <= votingEnd) {
-    return { status: 'voting', ...dates, daysLeft: daysLeft(votingEnd) }
-  }
   if (applicationsOpen && now < applicationsOpen) {
     return { status: 'upcoming', ...dates, daysLeft: daysLeft(applicationsOpen) }
   }

@@ -58,12 +58,7 @@ function MultiPillGroup({ options, value, onChange }) {
 // docs/ambassador-spec.md — shown beside the photo field on forms A/B/C.
 export const PHOTO_REASON_TEXT = (
   <>
-    <strong className="text-amb-navy">Why we ask for your photo.</strong> On the voting page, voters choose their
-    candidate by recognising a face and name they know on campus. A clear photo prevents mix-ups between similar
-    names. We understand some candidates, especially women, may feel hesitant: please upload any simple, formal
-    photo you are comfortable with (a scarf/hijab or cultural dress is perfectly fine). Your photo is used only on
-    the MEDWEB ballot, is not shown anywhere else without your permission, and is removed from the ballot after
-    results unless you are elected and agreed to public display.
+    <strong className="text-amb-navy">Why we ask for your photo.</strong> MEDWEB uses your photo to review the application and create your ambassador card. Your name and photo are shown publicly only with your consent after final admin approval. A scarf/hijab or cultural dress is welcome.
   </>
 )
 

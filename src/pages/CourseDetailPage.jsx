@@ -50,9 +50,9 @@ export default function CourseDetailPage() {
   // page settles on one indexable, shareable address instead of two.
   useEffect(() => {
     if (course?.slug && slugOrId !== course.slug) {
-      navigate(`/courses/${course.slug}${location.hash || ''}`, { replace: true })
+      navigate(`/courses/${course.slug}${location.search || ''}${location.hash || ''}`, { replace: true })
     }
-  }, [course, slugOrId, navigate, location.hash])
+  }, [course, slugOrId, navigate, location.search, location.hash])
 
   // A card's "Register Now" link arrives as /courses/<slug>#enroll — jump
   // to the form once the page (and its #enroll section) has actually

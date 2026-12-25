@@ -1,3 +1,5 @@
+import { referralPartners } from '../../firebase/referralPartners'
+import { summarizeCredits } from '../../lib/courseReferrals'
 import { useState, useEffect, useMemo } from 'react'
 import { Download, Eye, Check, X as XIcon, FileText, ListChecks, Contact, RefreshCw } from 'lucide-react'
 import StatCard from '../components/StatCard'
@@ -34,6 +36,19 @@ export default function AdminCourseEnrollments({ course, onClose }) {
   const toast = useToast()
   const confirmDialog = useConfirm()
   const [rows, setRows] = useState([])
+  const [referralCredits, setReferralCredits] = useState([])
+  const [referralError, setReferralError] = useState('')
+  useEffect(() => {
+    let alive = true
+    referralPartners.courseCredits(course.id).then(r => { if (alive) { setReferralCredits(r); setReferralError('') } }).catch(e => { if (alive) setReferralError(e.message) })
+    return () => { alive = false }
+  }, [course.id, rows])
+  const partnerCredits = new Map()
+  for (const credit of referralCredits) {
+    const key = credit.partnerKind + ':' + credit.partnerId
+    const group = partnerCredits.get(key) || { name: credit.partnerName, kind: credit.partnerKind, rows: [] }
+    group.rows.push(credit); partnerCredits.set(key, group)
+  }
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('All')
   const [proofUrl, setProofUrl] = useState(null)
@@ -210,6 +225,9 @@ export default function AdminCourseEnrollments({ course, onClose }) {
   }
 
   const columns = [
+    { key: 'courseReferralCode', label: 'Referral link code', render: v => <span className="text-xs">{v || '—'}</span> },
+    { key: 'referralPartnerName', label: 'Confirmed partner', render: v => v || '—' },
+    { key: 'referralCommission', label: 'Commission', render: v => v == null ? '—' : 'PKR ' + Number(v).toLocaleString() },
     { key: 'enrollmentId', label: 'ID', render: v => <span className="font-mono text-xs font-bold text-[#1655c3]">{v}</span> },
     { key: 'name', label: 'Name', render: (v, row) => <span className="font-semibold text-[#1a1a1a]">{nameOf(row)}</span> },
     { key: 'email', label: 'Email', render: v => <span className="text-gray-500 text-xs">{v}</span> },
@@ -285,6 +303,11 @@ export default function AdminCourseEnrollments({ course, onClose }) {
           </div>
         </div>
 
+        <section className="border rounded-xl p-4 space-y-2"><h3 className="font-bold">Confirmed referrals by partner</h3>
+          {referralError && <p className="text-xs text-red-600">{referralError}</p>}
+          {!partnerCredits.size && <p className="text-sm text-gray-500">No confirmed course referrals yet.</p>}
+          {[...partnerCredits.entries()].map(([key, group]) => { const result = summarizeCredits(group.rows); return <div key={key} className="flex flex-wrap justify-between gap-2 text-sm border-t pt-2"><span>{group.name} · {group.kind}</span><strong>{result.count} enrollments · PKR {result.amount.toLocaleString()}</strong></div> })}
+        </section>
         {gcBanner && (
           <div className="flex items-center justify-between gap-3 text-xs font-semibold bg-amber-50 text-amber-700 rounded-xl px-4 py-2.5">
             <span>{gcBanner.text}</span>

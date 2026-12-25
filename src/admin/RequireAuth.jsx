@@ -35,6 +35,7 @@ export default function RequireAuth({ children }) {
     const unsub = onAuthStateChanged(auth, async u => {
       if (!u) { setUser(null); setChecking(false); return }
       try {
+        if (SUPER_ADMINS.includes((u.email || '').toLowerCase())) { setUser(u); return }
         const ambassador = await ambassadorsService.getByAuthUid(u.uid)
         if (ambassador) {
           // Never let an ambassador account fall through to the admin
@@ -53,7 +54,7 @@ export default function RequireAuth({ children }) {
           setUser(u)
         }
       } catch {
-        setUser(u) // Firestore lookup failure shouldn't lock out real admins
+        setUser(null) // Fail closed if identity cannot be verified.
       } finally {
         setChecking(false)
       }

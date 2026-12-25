@@ -100,8 +100,9 @@ export default function AdminAmbElectionSettings() {
         ...config,
         applicationsOpen: config.applicationsOpen ? new Date(config.applicationsOpen).toISOString() : '',
         applicationsClose: config.applicationsClose ? new Date(config.applicationsClose).toISOString() : '',
-        votingStart: config.votingStart ? new Date(config.votingStart).toISOString() : '',
-        votingEnd: config.votingEnd ? new Date(config.votingEnd).toISOString() : '',
+        votingStart: '',
+        votingEnd: '',
+        resultsPublished: false,
       })
       activityLogService.log('amb_election_settings_saved', {})
       setSaved(true)
@@ -130,15 +131,12 @@ export default function AdminAmbElectionSettings() {
       <div className="flex items-center gap-3 mb-6">
         <div className="w-11 h-11 rounded-xl flex items-center justify-center text-white bg-[#1655c3]"><Vote size={20} /></div>
         <div>
-          <h1 className="text-xl font-black text-[#1a1a1a]">Election Settings</h1>
-          <p className="text-sm text-gray-500">Applications/voting windows, WhatsApp groups, results — all dates are admin-configurable.</p>
+          <h1 className="text-xl font-black text-[#1a1a1a]">Programme Settings</h1>
+          <p className="text-sm text-gray-500">Application window, WhatsApp groups and role images.</p>
         </div>
       </div>
 
       <div className="glass-solid p-5 sm:p-6 space-y-5">
-        <FormField label="Election ID">
-          <input className={inputCls} value={config.electionId} onChange={e => setField('electionId', e.target.value)} placeholder="e.g. 2027-s1" />
-        </FormField>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField label="Applications open">
@@ -146,12 +144,6 @@ export default function AdminAmbElectionSettings() {
           </FormField>
           <FormField label="Applications close">
             <input type="datetime-local" className={inputCls} value={config.applicationsClose} onChange={e => setField('applicationsClose', e.target.value)} />
-          </FormField>
-          <FormField label="Voting start">
-            <input type="datetime-local" className={inputCls} value={config.votingStart} onChange={e => setField('votingStart', e.target.value)} />
-          </FormField>
-          <FormField label="Voting end">
-            <input type="datetime-local" className={inputCls} value={config.votingEnd} onChange={e => setField('votingEnd', e.target.value)} />
           </FormField>
         </div>
 
@@ -203,26 +195,9 @@ export default function AdminAmbElectionSettings() {
           </div>
         </FormField>
 
-        <label className="flex items-center gap-3 cursor-pointer select-none">
-          <input type="checkbox" checked={!!config.resultsPublished} onChange={e => setField('resultsPublished', e.target.checked)} className="w-4 h-4 accent-[#1655c3]" />
-          <span className="text-sm font-semibold text-gray-700">Results published (shows winners on the public results page)</span>
-        </label>
-
         {canWrite && (
           <AdminButton variant={saved ? 'success' : 'primary'} className="w-full" onClick={handleSave} disabled={saving}>
             {saved ? <><CheckCircle size={16} className="mr-2" /> Saved!</> : <><Save size={16} className="mr-2" /> {saving ? 'Saving…' : 'Save Settings'}</>}
-          </AdminButton>
-        )}
-      </div>
-
-      <div className="glass-solid p-5 sm:p-6 mt-5">
-        <h3 className="font-bold text-[#1a1a1a] mb-1">Clear non-winner ballot photos</h3>
-        <p className="text-xs text-gray-500 mb-3">
-          After results are finalized, blank the `photo` field on every ballot doc that isn't a winner. Winners' photos are left untouched.
-        </p>
-        {canWrite && (
-          <AdminButton variant="danger" onClick={handleClearPhotos} disabled={clearing}>
-            <ImageOff size={14} className="mr-1.5" /> {clearing ? 'Clearing…' : 'Clear non-winner ballot photos'}
           </AdminButton>
         )}
       </div>

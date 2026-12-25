@@ -29,9 +29,6 @@ function useAmbTickerItem() {
     if (status === 'open') {
       return { __amb: true, href: '/ambassador', label: `APPLICATIONS OPEN — MEDWEB Ambassador Programme 2027 — Apply before ${formatDate(applicationsClose)}` }
     }
-    if (status === 'voting') {
-      return { __amb: true, href: '/vote', label: 'VOTING IS LIVE — Cast your vote' }
-    }
     return null
   }, [status, applicationsClose])
 

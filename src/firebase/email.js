@@ -466,7 +466,7 @@ export async function sendAmbApplicationReceivedEmail({ name, email, roleTitle, 
         <p style="margin:0 0 6px;font-weight:700;color:#1655c3;font-size:15px;">${roleTitle || 'Ambassador'}</p>
         ${university ? `<p style="margin:0;color:#666;font-size:13px;">🎓 ${university}</p>` : ''}
       </div>
-      <p style="color:#555;margin:0 0 16px;line-height:1.7;"><strong>Next steps:</strong> Our team will review your application. Leadership-role candidates who are shortlisted will be contacted about appearing on the ballot; other roles will hear back directly about approval.</p>
+      <p style="color:#555;margin:0 0 16px;line-height:1.7;"><strong>Next steps:</strong> Our team will review your application. MEDWEB will contact shortlisted applicants after review. Final appointments are made by the MEDWEB admin team.</p>
       ${whatsappGroupsHtml(whatsappGroups, 'Join at least one group — otherwise your application will be rejected.')}
       <p style="color:#888;font-size:13px;margin:16px 0 0;">Questions? Email <strong>medwebpk@gmail.com</strong>.</p>
       <br><p style="color:#888;font-size:13px;margin:0;">— MEDWEB Team</p>

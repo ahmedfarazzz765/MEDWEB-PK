@@ -1,3 +1,4 @@
+import AdminAmbassadorDrafts from './AdminAmbassadorDrafts'
 import { useState, useEffect } from 'react'
 import { Megaphone, Users, Trophy, MapPin, Star, Linkedin, Instagram, Facebook, MessageCircle, Mail, Copy, CheckCircle, X } from 'lucide-react'
 import StatCard    from '../components/StatCard'
@@ -477,6 +478,7 @@ export default function AdminAmbassadors() {
         </div>
       )}
 
+      <AdminAmbassadorDrafts canWrite={canWrite} />
       <DataTable title="All Ambassadors" columns={columns} data={data} searchKey="name" emptyMessage="No ambassadors yet — click Add Ambassador to create one"
         actions={canWrite && <AdminButton size="sm" onClick={openAdd}>+ Add Ambassador</AdminButton>}
       />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { createUserWithEmailAndPassword } from 'firebase/auth'
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth'
 import { auth } from '../firebase/config'
 import { ambassadorInvitesService, ambassadorsService } from '../firebase/services'
 import { Megaphone, Eye, EyeOff, Lock, User, Mail, CheckCircle, XCircle } from 'lucide-react'
@@ -40,19 +40,9 @@ export default function AmbassadorAcceptInvite() {
     setSubmitting(true)
     setError('')
     try {
-      const cred = await createUserWithEmailAndPassword(auth, invite.email, password)
-      // `inviteToken` on both writes below is how Firestore rules (Round 13
-      // security fix) verify this not-yet-an-ambassador account is allowed
-      // to stamp its own authUid onto the ambassador doc — it proves a
-      // matching, still-unclaimed ambassadorInvites doc exists.
-      const referralCode = await ambassadorsService.ensureReferralCode(invite.ambassadorId, { inviteToken: token })
-      await ambassadorsService.update(invite.ambassadorId, {
-        authUid: cred.user.uid,
-        hasLogin: true,
-        referralCode,
-        inviteToken: token,
-      })
-      await ambassadorInvitesService.claim(token)
+      try { await createUserWithEmailAndPassword(auth, invite.email, password) }
+      catch (err) { if (err.code !== 'auth/email-already-in-use') throw err; await signInWithEmailAndPassword(auth, invite.email, password) }
+      await ambassadorInvitesService.claimForAccount(token, invite)
       setState('success')
       setTimeout(() => navigate('/ambassador/dashboard'), 1500)
     } catch (err) {
