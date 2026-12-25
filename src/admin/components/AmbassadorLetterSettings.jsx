@@ -123,7 +123,7 @@ export default function AmbassadorLetterSettings() {
           <LetterBodyRichEditor
             value={cfg.bodyText}
             onChange={html => setCfg(p => ({ ...p, bodyText: html }))}
-            onBlur={() => save(cfg)}
+            onBlur={html => save({ ...cfg, bodyText: html })}
           />
         </FormField>
       </div>
