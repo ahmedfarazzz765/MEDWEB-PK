@@ -21,3 +21,15 @@ test('expected previous source: publish and verify',async()=>{const s=mock();ass
 test('unexpected production rules: never publish',async()=>{const s=mock({name:'other',source:[{content:'unknown live rules'}]});await assert.rejects(run(s),/differ/);assert.equal(s.publishes(),0)})
 test('intervening change: never publish',async()=>{const s=mock();const read=s.getFirestoreRuleset;let calls=0;s.getFirestoreRuleset=async()=>++calls===1?read():{name:'other',source:[{content:'other'}]};await assert.rejects(run(s),/changed during/);assert.equal(s.publishes(),0)})
 test('unverified release blocks website',async()=>{const s=mock();s.releaseFirestoreRuleset=async()=>{};await assert.rejects(run(s),/Cannot verify/);assert.equal(s.publishes(),0)})
+
+import { reconcileRules } from '../scripts/deploy-referral-rules.js'
+test('three-way reconciliation preserves an unrelated live edit', () => {
+  const base='a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n'
+  const live=base.replace('b\n','LIVE\n')
+  const target=base.replace('j\n','NEW\n')
+  assert.equal(reconcileRules(live,base,target),base.replace('b\n','LIVE\n').replace('j\n','NEW\n'))
+})
+test('overlapping live and reviewed changes are never auto-published', () => {
+  const base='a\nb\nc\n'
+  assert.throws(()=>reconcileRules(base.replace('b\n','LIVE\n'),base,base.replace('b\n','NEW\n')),/overlap/)
+})
