@@ -43,7 +43,7 @@ export default function RequireAmbassadorAuth({ children }) {
     )
   }
 
-  if (!ambassador) return <Navigate to="/ambassador/login" replace />
+  if (!ambassador || ambassador.status !== 'Active') return <Navigate to="/ambassador/login" replace />
 
   return children
 }

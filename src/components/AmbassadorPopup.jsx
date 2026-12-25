@@ -31,7 +31,7 @@ export default function AmbassadorPopup() {
 
   const electionId = config?.electionId || ''
   const dismissKeyValue = `${status}:${electionId}`
-  const relevant = status === 'open' || status === 'voting'
+  const relevant = status === 'open'
 
   const thumb = useMemo(() => {
     const roleThumbs = config?.roleThumbs || {}
@@ -72,16 +72,14 @@ export default function AmbassadorPopup() {
 
   const handleGo = () => {
     dismiss()
-    navigate(status === 'voting' ? '/vote' : '/ambassador')
+    navigate('/ambassador')
   }
 
   if (!relevant) return null
 
-  const tag = status === 'voting' ? 'VOTING IS LIVE' : 'APPLICATIONS OPEN'
-  const line = status === 'voting'
-    ? 'Cast your vote for your campus leadership.'
-    : `Lead MEDWEB on your campus — 7 roles, apply before ${fmt(applicationsClose)}.`
-  const ctaLabel = status === 'voting' ? 'Vote Now' : 'Apply Now'
+  const tag = 'APPLICATIONS OPEN'
+  const line = `Lead MEDWEB on your campus — 7 roles, apply before ${fmt(applicationsClose)}.`
+  const ctaLabel = 'Apply Now'
 
   return (
     <AnimatePresence>

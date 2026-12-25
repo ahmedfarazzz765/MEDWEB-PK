@@ -51,9 +51,7 @@ export default function useAdminPermissions() {
         if (cancelled) return
         console.warn(
           `useAdminPermissions: couldn't read adminUsers/${email} (${err?.message || err}). ` +
-          'Falling back to full access for this session rather than hiding every admin page or ' +
-          'signing this account out over a read failure that may have nothing to do with their ' +
-          'actual permissions.'
+          'Admin access denied until permissions can be verified.'
         )
         setRecord(null)
         setRecordFetchFailed(true)
@@ -69,7 +67,7 @@ export default function useAdminPermissions() {
   // SECOND read failing here (a separate Firestore call) falls back to
   // treating this signed-in account as a full-access admin rather than
   // locking it out or hiding its sidebar.
-  const isAdmin = isSuperAdmin || !!record || recordFetchFailed
+  const isAdmin = isSuperAdmin || !!record
 
   // Kicks a signed-in-but-not-admin account straight back out — same
   // treatment RequireAuth.jsx already gives an Ambassador account that
@@ -85,7 +83,7 @@ export default function useAdminPermissions() {
   // `null` means "unrestricted" — same meaning for isSuperAdmin and for a
   // failed read, which deliberately errs toward full access rather than
   // guessing a restrictive list it has no real data for.
-  const allowedSections = (isSuperAdmin || recordFetchFailed) ? null : (record?.allowedSections || [])
+  const allowedSections = (isSuperAdmin) ? null : (record?.allowedSections || [])
 
   // key is a section key like 'webinars' or 'content:hero'. Dashboard and
   // the Admin Users page itself are handled by their callers, not here.
@@ -93,7 +91,7 @@ export default function useAdminPermissions() {
   // News (Round 13) — an Editor/Viewer already granted the old 'news'
   // section key keeps working under the new one instead of silently
   // losing access.
-  const canAccess = key => isAdmin && (isSuperAdmin || recordFetchFailed || allowedSections.includes(key) || (key === 'events' && allowedSections.includes('news')))
+  const canAccess = key => isAdmin && (isSuperAdmin || allowedSections.includes(key) || (key === 'events' && allowedSections.includes('news')))
 
   // A restricted record's role is 'editor' or 'viewer' — anything else
   // (including a legacy doc with no `role` field, or the old literal
@@ -107,7 +105,7 @@ export default function useAdminPermissions() {
   // above — a real Viewer whose read happens to fail during an outage
   // gets full write access for that session instead of none; that's a
   // deliberate trade, not an oversight.
-  const role = isSuperAdmin ? 'superadmin' : !isAdmin ? null : (recordFetchFailed ? 'editor' : (record?.role === 'viewer' ? 'viewer' : 'editor'))
+  const role = isSuperAdmin ? 'superadmin' : !isAdmin ? null : (record?.role === 'viewer' ? 'viewer' : 'editor')
   const isViewer = role === 'viewer'
   // Only the Super Admin can delete anything or manage other admins —
   // Editor keeps create/edit, matches Prompt 5's "Editor can't delete or

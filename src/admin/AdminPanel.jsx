@@ -36,7 +36,6 @@ import AdminActivityLog  from './pages/AdminActivityLog'
 import AdminAmbApplications from './pages/AdminAmbApplications'
 import AdminAmbUniversities from './pages/AdminAmbUniversities'
 import AdminAmbElectionSettings from './pages/AdminAmbElectionSettings'
-import AdminAmbResults from './pages/AdminAmbResults'
 
 const pages = {
   dashboard:    AdminDashboard,
@@ -65,7 +64,6 @@ const pages = {
   ambApplications: AdminAmbApplications,
   ambUniversities: AdminAmbUniversities,
   ambElection:      AdminAmbElectionSettings,
-  ambResults:       AdminAmbResults,
 }
 
 // Pages that every signed-in admin can always reach, regardless of their

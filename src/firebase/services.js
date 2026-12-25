@@ -1,3 +1,4 @@
+import { updateCourseEnrollmentStatus } from './courseReferralLedger'
 // ── MEDWEB Firestore Service ──────────────────────────────────────────────────
 // All database operations live here. Import what you need in any page.
 
@@ -547,7 +548,7 @@ export const ambApplicationsService = {
   },
   _cleanup: async (app, { keepKey }) => {
     const jobs = []
-    if (app.ballotId) jobs.push(deleteDoc(doc(db, COLS.ambBallot, app.ballotId)))
+    // Historic ballot records are retained for audit; voting is disabled.
     if (app.status === 'blacklisted') {
       jobs.push(ambBlacklistService.remove(await sha256Hex(normalizeEmail(app.email))))
       jobs.push(ambBlacklistService.remove(await sha256Hex(normalizeWhatsApp(app.whatsapp))))
@@ -783,7 +784,7 @@ export const courseEnrollmentsService = {
     const [Pending, Approved, Rejected] = await Promise.all([countOf('Pending'), countOf('Approved'), countOf('Rejected')])
     return { Pending, Approved, Rejected }
   },
-  updateStatus: (id, status, extra = {}) => update('courseEnrollments', id, { status, ...extra }),
+  updateStatus: (id, status, extra = {}) => updateCourseEnrollmentStatus(db, id, status, extra),
   // Set after a successful (or retried) Google Contacts save — see
   // src/lib/googleContacts.js and AdminCourseEnrollments.jsx's
   // saveContactForEnrollment(). Never blocks/retries the approval flow
@@ -981,6 +982,19 @@ export const ambassadorInvitesService = {
     return token
   },
   getByToken: token => getOne('ambassadorInvites', token),
+  claimForAccount: async (token, invite) => {
+    const user = auth.currentUser
+    if (!user || (user.email || '').toLowerCase() !== invite.email) throw new Error('Use the invited email address.')
+    const inviteRef = doc(db, 'ambassadorInvites', token)
+    const profileRef = doc(db, COLS.ambassadors, invite.ambassadorId)
+    await runTransaction(db, async tx => {
+      const [i,p] = await Promise.all([tx.get(inviteRef), tx.get(profileRef)])
+      if (!i.exists() || i.data().claimed || !p.exists() || p.data().authUid || i.data().ambassadorId !== profileRef.id) throw new Error('This invitation is no longer valid.')
+      const code = p.data().referralCode || String(p.data().ambCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || crypto.randomUUID().slice(0, 8)
+      tx.update(profileRef, { authUid: user.uid, hasLogin: true, referralCode: code, inviteToken: token, updatedAt: serverTimestamp() })
+      tx.update(inviteRef, { claimed: true, claimedAt: serverTimestamp(), claimedBy: user.uid })
+    })
+  },
   claim: token => update('ambassadorInvites', token, { claimed: true, claimedAt: serverTimestamp() }),
 }
 

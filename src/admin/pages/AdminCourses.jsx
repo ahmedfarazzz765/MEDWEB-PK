@@ -1,3 +1,5 @@
+import AdminCoursePartners from './AdminCoursePartners'
+import { referralPartners } from '../../firebase/referralPartners'
 import { useState, useEffect } from 'react'
 import { BookOpen, Users, Star, Plus, X, Inbox, ExternalLink, Copy } from 'lucide-react'
 import TagInput from '../components/TagInput'
@@ -19,7 +21,7 @@ import { karachiLocalToIso, karachiLocalToMs, isoToKarachiLocal } from '../../li
 
 const emptyForm = () => ({
   title: '', instructor: '', instructorImage: '', qualification: '', type: 'Free', status: 'Active',
-  category: 'Course', fee: 0,
+  category: 'Course', fee: 0, ambassadorReferralAmount: '', collaboratorReferralAmount: '', referralCollaboratorIds: [],
   description: '', shortDescription: '', fullDescription: '',
   students: 0, revenue: 'PKR 0', rating: 0, imageUrl: '',
   whatsapp: '03291692899', courseDuration: '', tags: [], featured: false,
@@ -99,6 +101,9 @@ export default function AdminCourses() {
   const [enrollmentsFor, setEnrollmentsFor] = useState(null) // course row, or null
   const [readyMockTests, setReadyMockTests] = useState([])
   const [slugTouched, setSlugTouched] = useState(false)
+  const [partners, setPartners] = useState([])
+  const refreshPartners = () => referralPartners.list().then(setPartners).catch(e => toast.error(e.message))
+  useEffect(() => { refreshPartners() }, [])
   const [forms, setForms] = useState([]) // Form Builder forms — same list Add Webinar's selector uses
 
   useEffect(() => {
@@ -136,6 +141,7 @@ export default function AdminCourses() {
       courseDuration: row.courseDuration || '', tags: Array.isArray(row.tags) ? row.tags : [], featured: !!row.featured,
       posterImage: row.posterImage || '', driveLink: row.driveLink || '', lectures: Array.isArray(row.lectures) ? row.lectures : [],
       category: row.category === 'Workshop' ? 'Workshop' : 'Course', fee: row.fee || 0,
+      ambassadorReferralAmount: row.ambassadorReferralAmount ?? '', collaboratorReferralAmount: row.collaboratorReferralAmount ?? '', referralCollaboratorIds: row.referralCollaboratorIds || [],
       registrationFormId: row.registrationFormId || '',
       eventDate: row.eventDate || '', startTime: row.startTime || '', endTime: row.endTime || '', platform: row.platform || '', joiningLink: '',
       communityLink: row.communityLink || '', communityName: row.communityName || '',
@@ -189,6 +195,7 @@ export default function AdminCourses() {
 
   const handleSave = async () => {
     if (!form.title.trim()) return
+    if ([form.ambassadorReferralAmount, form.collaboratorReferralAmount].some(v => v !== '' && v != null && (!Number.isSafeInteger(Number(v)) || Number(v) < 0))) { toast.error('Referral amounts must be non-negative whole PKR values.'); return }
     setSaving(true)
     try {
       // joiningLink never goes into the public `courses` doc — see
@@ -201,6 +208,9 @@ export default function AdminCourses() {
         // own input binds to a plain string (so an empty box means "no
         // discount" rather than coercing to 0 on every keystroke), so this is
         // the one place it actually gets converted before saving.
+        ambassadorReferralAmount: form.type === 'Paid' && form.ambassadorReferralAmount !== '' && form.ambassadorReferralAmount != null ? Number(form.ambassadorReferralAmount) : null,
+        collaboratorReferralAmount: form.type === 'Paid' && form.collaboratorReferralAmount !== '' && form.collaboratorReferralAmount != null ? Number(form.collaboratorReferralAmount) : null,
+        referralCollaboratorIds: form.type === 'Paid' ? (form.referralCollaboratorIds || []) : [],
         originalPrice: Number(form.originalPrice) || 0,
         // 0 (not '') means "no discount" — getCoursePricing already
         // treats any non-positive discount as inactive, so this loses
@@ -280,6 +290,7 @@ export default function AdminCourses() {
         })}
       </SortableGrid>
 
+      <AdminCoursePartners partners={partners} refresh={refreshPartners} canWrite={canWrite} />
       <DataTable title="All Courses" columns={columns} data={data} searchKey="title" emptyMessage="No courses yet — click Add Course to create one"
         actions={canWrite && <AdminButton size="sm" onClick={openAdd}>+ Add Course</AdminButton>}
       />
@@ -388,6 +399,12 @@ export default function AdminCourses() {
                 <span className="text-sm font-semibold text-gray-700">Featured Course</span>
               </label>
             </div>
+            {form.type === 'Paid' && <section className="border rounded-xl p-4 space-y-3">
+              <h3 className="font-bold">Course referral programme</h3><p className="text-xs text-gray-500">Leave amount blank to disable; 0 tracks enrollments without commission.</p>
+              <FormField label="Ambassador commission (PKR per confirmed enrollment)"><input className={inputCls} type="number" min="0" step="1" value={form.ambassadorReferralAmount ?? ''} onChange={set('ambassadorReferralAmount')}/></FormField>
+              <FormField label="Collaborator commission (PKR per confirmed enrollment)"><input className={inputCls} type="number" min="0" step="1" value={form.collaboratorReferralAmount ?? ''} onChange={set('collaboratorReferralAmount')}/></FormField>
+              <FormField label="Assigned collaborators">{partners.map(p => <label key={p.id} className="flex items-center gap-2 text-sm py-1"><input type="checkbox" checked={(form.referralCollaboratorIds || []).includes(p.id)} onChange={e=>setForm(prev=>({...prev, referralCollaboratorIds:e.target.checked?[...(prev.referralCollaboratorIds||[]),p.id]:(prev.referralCollaboratorIds||[]).filter(id=>id!==p.id)}))}/>{p.name}</label>)}</FormField>
+            </section>}
             <TagInput value={form.tags} onChange={setTags} label="Tags" placeholder="e.g. Pharmacology, Free, Certificate — press Enter" />
 
             <div className="border-t border-gray-100 pt-4 mt-2">

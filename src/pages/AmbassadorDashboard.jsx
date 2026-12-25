@@ -1,3 +1,6 @@
+import CourseReferralPanel from '../components/CourseReferralPanel'
+import { downloadAmbassadorLetter } from '../lib/ambassadorLetterGenerator'
+import { settingsService } from '../firebase/services'
 import { useEffect, useState } from 'react'
 import {
   Users, User, Star, Trophy, Target, Copy, Check, GraduationCap, CreditCard, ShieldCheck,
@@ -176,6 +179,11 @@ export default function AmbassadorDashboard() {
           </p>
         )}
 
+        <CourseReferralPanel partner={ambassador} />
+        <section className="bg-white rounded-2xl p-5 flex flex-wrap gap-3 items-center"><h2 className="font-bold">Your ambassador documents</h2>
+          {ambassador.cardImageUrl && <a className="text-blue-700 font-semibold text-sm" href={ambassador.cardImageUrl} download="MEDWEB-Ambassador-Card.jpg" target="_blank" rel="noreferrer">Download card</a>}
+          {ambassador.letterIssued && <button className="text-blue-700 font-semibold text-sm" onClick={async () => { try { const cfg = await settingsService.get(); await downloadAmbassadorLetter(ambassador, cfg?.ambassadorLetter) } catch(e) { alert(e.message) } }}>Download appointment letter</button>}
+        </section>
         {/* 3. Referral Link card */}
         <div className="rounded-2xl p-6 sm:p-8 relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #eafbe4, #f2fff6)' }}>
           <div className="relative z-10 grid lg:grid-cols-[1fr_auto] gap-6 items-center">

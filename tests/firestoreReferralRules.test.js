@@ -1,0 +1,141 @@
+// Emulator only. Never run against production.
+import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
+
+import { updateCourseEnrollmentStatus } from '../src/firebase/courseReferralLedger.js'
+
+let env
+const projectId = 'demo-medweb-referral-review'
+const ref = (db, path) => doc(db, path)
+const fixture = {
+  'adminUsers/editor@example.test': { role: 'editor' },
+  'adminUsers/viewer@example.test': { role: 'viewer' },
+  'ambApplications/app1': { fullName: 'Demo Student', email: 'amb@example.test', status: 'received', displayConsent: true },
+  'ambassadorDrafts/app1': { status: 'Draft', profileId: 'amb1' },
+  'ambassadors/amb1': { name: 'Demo Ambassador', status: 'Active', points: 0, students: 0, hasLogin: false },
+  'ambassadorInvites/ambtoken': { ambassadorId: 'amb1', email: 'amb@example.test', claimed: false },
+  'courseCollaborators/c1': { name: 'Partner 1', email: 'partner@example.test', authUid: '', status: 'Active', inviteToken: 'ctoken' },
+  'courseCollaborators/c2': { name: 'Partner 2', email: 'other@example.test', authUid: 'other', status: 'Active', inviteToken: 'other-token' },
+  'courseCollaboratorInvites/ctoken': { collaboratorId: 'c1', email: 'partner@example.test', claimed: false },
+  'courseReferralCredits/enr1': { ownerUid: 'partner', partnerId: 'c1', courseId: 'course1', amount: 300, status: 'Approved' },
+  'courseReferralCredits/enr2': { ownerUid: 'other', partnerId: 'c2', courseId: 'course1', amount: 900, status: 'Approved' },
+  'courses/course1': { title: 'Demo Course', type: 'Paid', status: 'Active', enrollmentSeq: 0, collaboratorReferralAmount: 300, ambassadorReferralAmount: 500, referralCollaboratorIds: ['c1'] },
+  'ambBallot/old': { candidate: 'Historic record' },
+}
+const db = (uid, email) => env.authenticatedContext(uid, { email }).firestore()
+const editor = () => db('editor', 'editor@example.test')
+const viewer = () => db('viewer', 'viewer@example.test')
+const partner = () => db('partner', 'partner@example.test')
+const other = () => db('other', 'other@example.test')
+const anon = () => env.unauthenticatedContext().firestore()
+before(async () => {
+  if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('FIRESTORE_EMULATOR_HOST is required; refusing to connect to a live project.')
+  env = await initializeTestEnvironment({ projectId, firestore: { rules: fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } })
+  await env.clearFirestore()
+  await env.withSecurityRulesDisabled(async ctx => {
+    const fixtureDb = ctx.firestore()
+    const batch = writeBatch(fixtureDb)
+    for (const [path, value] of Object.entries(fixture)) batch.set(ref(fixtureDb, path), value)
+    await batch.commit()
+  })
+})
+after(async () => { if (env) await env.cleanup() })
+
+test('applications and drafts stay private; viewer cannot promote a draft', async () => {
+  await assertFails(getDoc(ref(anon(), 'ambApplications/app1')))
+  await assertFails(getDoc(ref(partner(), 'ambassadorDrafts/app1')))
+  await assertSucceeds(getDoc(ref(viewer(), 'ambassadorDrafts/app1')))
+  await assertFails(updateDoc(ref(viewer(), 'ambassadorDrafts/app1'), { status: 'Active' }))
+  await assertSucceeds(updateDoc(ref(editor(), 'ambassadorDrafts/app1'), { status: 'Active' }))
+})
+test('old election data is admin-only and voting cannot be recreated', async () => {
+  await assertFails(getDoc(ref(anon(), 'ambBallot/old')))
+  await assertSucceeds(getDoc(ref(editor(), 'ambBallot/old')))
+  for (const path of ['ambBallot/new', 'ambVotes/new', 'ambVoterKeys/new', 'ambResults/new']) {
+    await assertFails(setDoc(ref(anon(), path), { sample: true }))
+    await assertFails(setDoc(ref(editor(), path), { sample: true }))
+  }
+})
+test('anonymous enrollment is pending only; public counter increment is narrow', async () => {
+  await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/new'), { courseId: 'course1', status: 'Pending', courseReferralCode: 'C.c1' }))
+  await assertFails(setDoc(ref(anon(), 'courseEnrollments/fake'), { courseId: 'course1', status: 'Approved', courseReferralCode: 'C.c1' }))
+  await assertFails(setDoc(ref(anon(), 'courseEnrollments/fake2'), { courseId: 'course1', status: 'Pending', referralCommission: 1000 }))
+  await assertFails(updateDoc(ref(anon(), 'courseEnrollments/new'), { status: 'Approved' }))
+  await assertSucceeds(updateDoc(ref(anon(), 'courses/course1'), { enrollmentSeq: 1 }))
+  await assertFails(updateDoc(ref(anon(), 'courses/course1'), { enrollmentSeq: 10 }))
+  await assertFails(updateDoc(ref(anon(), 'courses/course1'), { ambassadorReferralAmount: 999 }))
+})
+test('commission ledger is private to the credited user; only editors can mint or revoke', async () => {
+  await assertFails(getDoc(ref(anon(), 'courseReferralCredits/enr1')))
+  await assertFails(getDoc(ref(other(), 'courseReferralCredits/enr1')))
+  await assertSucceeds(getDoc(ref(partner(), 'courseReferralCredits/enr1')))
+  const own = await assertSucceeds(getDocs(query(collection(partner(), 'courseReferralCredits'), where('ownerUid', '==', 'partner'))))
+  assert.equal(own.size, 1)
+  await assertFails(setDoc(ref(partner(), 'courseReferralCredits/fake'), { ownerUid: 'partner', status: 'Approved', amount: 999 }))
+  await assertFails(updateDoc(ref(viewer(), 'courseReferralCredits/enr1'), { amount: 999 }))
+  await assertSucceeds(updateDoc(ref(editor(), 'courseReferralCredits/enr1'), { status: 'Revoked' }))
+})
+test('ambassador invitation must be claimed atomically by the invited email; repeat claim denied', async () => {
+  function claim(d, uid) {
+    const batch = writeBatch(d)
+    batch.update(ref(d, 'ambassadors/amb1'), { authUid: uid, hasLogin: true, referralCode: 'DEMO', inviteToken: 'ambtoken' })
+    batch.update(ref(d, 'ambassadorInvites/ambtoken'), { claimed: true, claimedBy: uid })
+    return batch.commit()
+  }
+  await assertFails(claim(other(), 'other'))
+  const amb = db('amb', 'amb@example.test')
+  await assertFails(updateDoc(ref(amb, 'ambassadors/amb1'), { authUid: 'amb', hasLogin: true, referralCode: 'DEMO', inviteToken: 'ambtoken' }))
+  await assertSucceeds(claim(amb, 'amb'))
+  await assertFails(claim(amb, 'amb'))
+  await assertFails(getDoc(ref(anon(), 'ambassadorInvites/ambtoken')))
+  await assertSucceeds(getDoc(ref(amb, 'ambassadorInvites/ambtoken')))
+})
+test('collaborator profile is private, linked in a one-time atomic invitation claim', async () => {
+  function claim(d, uid) {
+    const batch = writeBatch(d)
+    batch.update(ref(d, 'courseCollaborators/c1'), { authUid: uid })
+    batch.update(ref(d, 'courseCollaboratorInvites/ctoken'), { claimed: true, claimedBy: uid })
+    return batch.commit()
+  }
+  await assertFails(getDoc(ref(anon(), 'courseCollaborators/c1')))
+  await assertFails(claim(other(), 'other'))
+  await assertSucceeds(claim(partner(), 'partner'))
+  await assertSucceeds(getDoc(ref(partner(), 'courseCollaborators/c1')))
+  await assertFails(getDoc(ref(partner(), 'courseCollaborators/c2')))
+  const own = await assertSucceeds(getDocs(query(collection(partner(), 'courseCollaborators'), where('authUid', '==', 'partner'))))
+  assert.equal(own.size, 1)
+  await assertFails(claim(partner(), 'partner'))
+  await assertFails(getDoc(ref(anon(), 'courseCollaboratorInvites/ctoken')))
+  await assertSucceeds(getDoc(ref(partner(), 'courseCollaboratorInvites/ctoken')))
+})
+
+test('actual enrollment service credits only admin approval, snapshots rate, deduplicates and revokes', async () => {
+  const admin = editor()
+  const caseId = 'actual-ledger'
+  await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/' + caseId), { courseId: 'course1', courseTitle: 'Demo Course', status: 'Pending', courseReferralCode: 'C.c1' }))
+  assert.equal((await getDoc(ref(admin, 'courseReferralCredits/' + caseId))).exists(), false)
+  await assertFails(updateCourseEnrollmentStatus(partner(), caseId, 'Approved'))
+  await assertSucceeds(updateCourseEnrollmentStatus(admin, caseId, 'Approved'))
+  const credit = () => getDoc(ref(admin, 'courseReferralCredits/' + caseId))
+  const enrollment = () => getDoc(ref(admin, 'courseEnrollments/' + caseId))
+  assert.equal((await credit()).data().amount, 300)
+  assert.equal((await credit()).data().ownerUid, 'partner')
+  assert.equal((await enrollment()).data().referralCommission, 300)
+  await assertSucceeds(updateDoc(ref(admin, 'courses/course1'), { collaboratorReferralAmount: 999 }))
+  await assertSucceeds(updateCourseEnrollmentStatus(admin, caseId, 'Approved'))
+  assert.equal((await credit()).data().amount, 300)
+  await assertSucceeds(updateCourseEnrollmentStatus(admin, caseId, 'Rejected'))
+  assert.equal((await credit()).data().status, 'Revoked')
+  assert.equal((await enrollment()).data().referralCommission, null)
+})
+test('unassigned collaborator and malformed referral cannot receive credit', async () => {
+  const admin = editor()
+  for (const [id, claim] of [['unassigned', 'C.c2'], ['malformed', 'C.x/y']]) {
+    await assertSucceeds(setDoc(ref(anon(), 'courseEnrollments/' + id), { courseId: 'course1', status: 'Pending', courseReferralCode: claim }))
+    await assertSucceeds(updateCourseEnrollmentStatus(admin, id, 'Approved'))
+    assert.equal((await getDoc(ref(admin, 'courseReferralCredits/' + id))).exists(), false)
+  }
+})

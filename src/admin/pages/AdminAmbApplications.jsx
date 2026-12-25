@@ -1,3 +1,4 @@
+import { stageApplication } from '../../firebase/ambassadorDrafts'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Download, Eye, Check, X as XIcon, Ban, ShieldCheck, Save, Megaphone, Users, Clock, Trash2, RotateCcw,
@@ -14,7 +15,7 @@ import { useConfirm } from '../components/ConfirmDialog'
 import {
   ambApplicationsService, ambUniMapService, ambCustomUniversitiesService, ambConfigService, activityLogService,
 } from '../../firebase/services'
-import { loadEmailConfig, isEmailEnabled, sendAmbBallotApprovedEmail, sendAmbDecisionEmail } from '../../firebase/email'
+import { loadEmailConfig, isEmailEnabled, sendAmbDecisionEmail } from '../../firebase/email'
 import { AMB_ROLES, AMB_DEPARTMENTS } from '../../constants/ambassadorForms'
 import { effectiveUniversityId, effectiveUniversityLabel } from '../../lib/universityMatch'
 
@@ -161,34 +162,14 @@ export default function AdminAmbApplications() {
   }
   const allGateTicked = GATE_ITEMS.every(g => gateChecks[g.key])
 
-  const confirmApproveToBallot = async () => {
+  const confirmStageDraft = async () => {
     if (!allGateTicked || !gateRow) return
     const pool = LEADERSHIP_POOL[gateRow.role]
     setBusyId(gateRow.id)
     try {
       await ambApplicationsService.update(gateRow.id, { gateChecklist: gateChecks })
-      const { candidateId } = await ambApplicationsService.approveToBallot(gateRow.id, gateRow, { pool })
-      activityLogService.log('amb_application_approved_to_ballot', { applicationId: gateRow.id, candidateId, role: gateRow.role })
-      toast.success(`Approved — candidate ID ${candidateId}.`)
-
-      const emailCfg = await loadEmailConfig()
-      if (!isEmailEnabled(emailCfg)) {
-        toast.error('Email is not configured — the candidate was NOT notified. Set up Brevo in Email Settings.')
-      } else {
-        const result = await sendAmbBallotApprovedEmail({
-          name: gateRow.fullName,
-          email: gateRow.email,
-          candidateId,
-          roleTitle: gateRow.roleTitle,
-          university: gateRow._effUniLabel || gateRow.universityName || gateRow.universityOther || '',
-          department: gateRow.department,
-          votingStart: electionCfg?.votingStart,
-          votingEnd: electionCfg?.votingEnd,
-          whatsappGroups: electionCfg?.whatsappGroups,
-        })
-        if (!result.sent) toast.error('Candidate email failed to send: ' + (result.error || 'unknown error'))
-      }
-
+      await stageApplication(gateRow.id)
+      toast.success('Staged in Ambassador approval drafts. No public profile created yet.')
       setGateRow(null)
       if (detailRow?.id === gateRow.id) closeDetail()
     } catch (e) { toast.error('Error: ' + e.message) }
@@ -196,26 +177,11 @@ export default function AdminAmbApplications() {
   }
 
   const simpleApprove = async row => {
-    if (!await confirmDialog(`Approve ${row.fullName}'s application?`)) return
+    if (!await confirmDialog(`Stage ${row.fullName}'s application?`)) return
     setBusyId(row.id)
     try {
-      await ambApplicationsService.setStatus(row.id, 'approved')
-      activityLogService.log('amb_application_approved', { applicationId: row.id })
-      toast.success('Approved.')
-
-      const emailCfg = await loadEmailConfig()
-      if (!isEmailEnabled(emailCfg)) {
-        toast.error('Email is not configured — the applicant was NOT notified.')
-      } else {
-        const result = await sendAmbDecisionEmail({
-          name: row.fullName,
-          email: row.email,
-          decision: 'approved',
-          roleTitle: row.roleTitle,
-          whatsappGroups: electionCfg?.whatsappGroups,
-        })
-        if (!result.sent) toast.error('Applicant email failed to send: ' + (result.error || 'unknown error'))
-      }
+      await stageApplication(row.id)
+      toast.success('Staged in Ambassador approval drafts. Final approval is in Ambassadors.')
     } catch (e) { toast.error('Error: ' + e.message) }
     finally { setBusyId(null) }
   }
@@ -230,7 +196,7 @@ export default function AdminAmbApplications() {
   }
 
   const reopenApp = async row => {
-    if (!await confirmDialog(`Reopen ${row.fullName}'s application? Status goes back to "received"${row.ballotId ? ' and the ballot entry is removed' : ''}${row.status === 'blacklisted' ? ' and the blacklist is lifted' : ''}.`)) return
+    if (!await confirmDialog(`Reopen ${row.fullName}'s application? Status goes back to "received"${row.status === 'blacklisted' ? ' and the blacklist is lifted' : ''}.`)) return
     setBusyId(row.id)
     try {
       await ambApplicationsService.reopen(row.id, row)
@@ -325,12 +291,12 @@ export default function AdminAmbApplications() {
             <ShieldCheck size={13} />
           </button>
         )}
-        {canWrite && row.status !== 'received' && (
+        {canWrite && !row.ambassadorProfileId && row.status !== 'received' && (
           <button onClick={() => reopenApp(row)} disabled={busyId === row.id} className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 disabled:opacity-40" title="Reopen (undo decision)">
             <RotateCcw size={13} />
           </button>
         )}
-        {canWrite && (
+        {canWrite && !row.ambassadorProfileId && (
           <button onClick={() => deleteApp(row)} disabled={busyId === row.id} className="p-1.5 rounded-lg hover:bg-red-50 text-red-600 disabled:opacity-40" title="Delete application">
             <Trash2 size={13} />
           </button>
@@ -338,7 +304,7 @@ export default function AdminAmbApplications() {
         {canWrite && !['approved', 'rejected', 'rejected_other_platform', 'blacklisted'].includes(row.status) && (
           <>
             {LEADERSHIP_POOL[row.role] ? (
-              <button onClick={() => openGate(row)} className="p-1.5 rounded-lg hover:bg-green-50 text-green-600" title="Gate checklist / approve to ballot">
+              <button onClick={() => openGate(row)} className="p-1.5 rounded-lg hover:bg-green-50 text-green-600" title="Gate checklist / stage draft">
                 <Megaphone size={13} />
               </button>
             ) : (
@@ -364,7 +330,7 @@ export default function AdminAmbApplications() {
         <div className="w-11 h-11 rounded-xl flex items-center justify-center text-white bg-[#1655c3]"><Users size={20} /></div>
         <div>
           <h1 className="text-xl font-black text-[#1a1a1a]">Ambassador Applications</h1>
-          <p className="text-sm text-gray-500">Forms A-G — review, approve, reject, approve leadership candidates to the ballot.</p>
+          <p className="text-sm text-gray-500">Forms A–G — review, stage private drafts, or reject. Final approval is in Ambassadors.</p>
         </div>
       </div>
 
@@ -466,11 +432,11 @@ export default function AdminAmbApplications() {
         </Modal>
       )}
 
-      {/* Gate checklist / approve to ballot */}
+      {/* Gate checklist / stage draft */}
       {gateRow && (
         <Modal title={`Gate checklist — ${gateRow.fullName}`} onClose={() => setGateRow(null)}>
           <div className="space-y-4">
-            <p className="text-sm text-gray-500">All items must be ticked before this candidate can be approved to the ballot.</p>
+            <p className="text-sm text-gray-500">All items must be ticked before this candidate can be staged as a draft.</p>
             {GATE_ITEMS.map(g => (
               <label key={g.key} className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
                 <input
@@ -484,8 +450,8 @@ export default function AdminAmbApplications() {
             ))}
             <div className="flex gap-3 pt-2">
               <AdminButton variant="ghost" className="flex-1" onClick={() => setGateRow(null)}>Cancel</AdminButton>
-              <AdminButton variant="success" className="flex-1" onClick={confirmApproveToBallot} disabled={!allGateTicked || busyId === gateRow.id}>
-                {busyId === gateRow.id ? 'Approving…' : 'Approve to ballot'}
+              <AdminButton variant="success" className="flex-1" onClick={confirmStageDraft} disabled={!allGateTicked || busyId === gateRow.id}>
+                {busyId === gateRow.id ? 'Approving…' : 'Stage draft'}
               </AdminButton>
             </div>
           </div>
@@ -498,7 +464,7 @@ export default function AdminAmbApplications() {
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
               {rejectTarget.blacklist
-                ? <>This will reject <strong>{rejectTarget.row.fullName}</strong>'s application AND permanently block their email and WhatsApp from applying/voting again.</>
+                ? <>This will reject <strong>{rejectTarget.row.fullName}</strong>'s application AND permanently block their email and WhatsApp from applying again.</>
                 : <>Rejecting <strong>{rejectTarget.row.fullName}</strong>'s application.</>}
             </p>
             <textarea

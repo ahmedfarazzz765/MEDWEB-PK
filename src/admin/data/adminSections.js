@@ -40,8 +40,7 @@ export const ADMIN_SECTIONS = [
 
   { key: 'ambApplications', label: 'Ambassador Applications',     group: 'Ambassador Programme' },
   { key: 'ambUniversities', label: 'Ambassador Universities',      group: 'Ambassador Programme' },
-  { key: 'ambElection',     label: 'Ambassador Election Settings', group: 'Ambassador Programme' },
-  { key: 'ambResults',      label: 'Ambassador Results',           group: 'Ambassador Programme' },
+  { key: 'ambElection',     label: 'Ambassador Programme Settings', group: 'Ambassador Programme' },
 ]
 
 export const ADMIN_SECTION_GROUPS = [...new Set(ADMIN_SECTIONS.map(s => s.group))]

@@ -1,3 +1,4 @@
+import { currentCourseReferral } from '../lib/courseReferrals'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { CheckCircle } from 'lucide-react'
@@ -44,6 +45,7 @@ export default function CourseEnrollForm({ course }) {
     setStatus('loading')
     try {
       const { enrollmentId: newId } = await courseEnrollmentsService.add(course.id, {
+          courseReferralCode: currentCourseReferral(),
         name: form.name.trim(), email: form.email.trim(), whatsapp: form.whatsapp.trim(),
         institution: form.institution.trim(), qualification: form.qualification.trim(), city: form.city.trim(),
         paymentMethod: form.paymentMethod, transactionId: form.transactionId.trim(),

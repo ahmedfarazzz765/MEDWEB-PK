@@ -44,7 +44,7 @@ export default function Navbar() {
   const navigate = useNavigate()
   const location = useLocation()
   const { status: ambStatus } = useAmbElection()
-  const showAmbDot = ambStatus === 'open' || ambStatus === 'voting'
+  const showAmbDot = ambStatus === 'open'
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 60)

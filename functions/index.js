@@ -33,10 +33,7 @@ const SITE_URL = process.env.SITE_URL || 'https://medweb.pk'
 // server-side because a client-side flag can always be spoofed — this is
 // the actual authorization gate, not the UI's hiding of the button.
 async function callerIsSuperAdmin(email) {
-  const doc = await admin.firestore().collection('adminUsers').doc(email).get()
-  if (!doc.exists) return true
-  const data = doc.data()
-  return data.role === 'superadmin'
+  return ['medwebpk@gmail.com', 'admin@gmail.com'].includes(String(email || '').toLowerCase())
 }
 
 exports.createAdminUser = functions.https.onCall(async (data, context) => {

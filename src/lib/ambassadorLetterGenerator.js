@@ -34,7 +34,7 @@ function fillTokens(text, ambassador) {
     city: ambassador.city || '',
     status: ambassador.status || '',
     points: ambassador.points != null ? String(ambassador.points) : '0',
-    date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }),
+    date: new Date(ambassador.appointmentDate || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }),
   }
   // Matches both the new {name} convention and the old {{name}} one some
   // admins may already have saved from before letters supported a full
@@ -107,7 +107,7 @@ async function compositeLetterCanvas({ ambassador, letterCfg }) {
   ctx.font = `bold ${date.fontSize}px Helvetica, Arial, sans-serif`
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
-  const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
+  const today = new Date(ambassador.appointmentDate || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
   ctx.fillText(today, (date.xPct / 100) * canvas.width, (date.yPct / 100) * canvas.height)
 
   return canvas

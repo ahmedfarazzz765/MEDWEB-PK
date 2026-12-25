@@ -83,7 +83,7 @@ export default function AmbassadorProfilePage() {
     if (!ambassador.cardImageUrl) return
     setDownloading('card'); setDownloadError('')
     try {
-      const ext = ambassador.cardImageUrl.split('.').pop().split(/[?#]/)[0] || 'png'
+      const ext = ambassador.cardImageUrl.startsWith('data:image/jpeg') ? 'jpg' : ambassador.cardImageUrl.split('.').pop().split(/[?#]/)[0] || 'png'
       await downloadImageFile(ambassador.cardImageUrl, `MEDWEB-Ambassador-Card-${(ambassador.name || 'ambassador').replace(/\s+/g, '-')}.${ext}`)
     }
     catch (e) { setDownloadError('Card download failed: ' + e.message) }

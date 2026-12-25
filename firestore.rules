@@ -136,8 +136,8 @@ service cloud.firestore {
     //    not part of this round's work) ─────────────────────────────────────
     match /ambassadors/{id} {
       allow read: if true;
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin()
+      allow create, delete: if canWrite();
+      allow update: if canWrite()
         || (
           onlyFieldsChanged(['points', 'students']) &&
           request.resource.data.points == resource.data.points + 1 &&
@@ -146,17 +146,67 @@ service cloud.firestore {
         || (
           isSignedIn() &&
           onlyFieldsChanged(['authUid', 'hasLogin', 'referralCode', 'inviteToken', 'updatedAt']) &&
-          request.resource.data.authUid == request.auth.uid &&
+          resource.data.get('authUid', '') == '' &&
+          request.resource.data.authUid == request.auth.uid && request.resource.data.hasLogin == true &&
           exists(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)) &&
           get(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.ambassadorId == id &&
-          get(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.claimed == false
+          get(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.claimed == false &&
+          get(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.email == request.auth.token.email.lower() &&
+          getAfter(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.claimed == true &&
+          getAfter(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.claimedBy == request.auth.uid
         );
     }
     match /ambassadorInvites/{id} {
-      allow get: if true;
+      // A claimed invite may contain a private email and its token can be known.
+      allow get: if resource.data.claimed == false || isAdmin() || (isSignedIn() && resource.data.get('claimedBy', '') == request.auth.uid);
       allow list: if false;
-      allow update: if resource.data.claimed == false && onlyFieldsChanged(['claimed', 'claimedAt', 'claimedBy']);
-      allow create, delete: if isAdmin();
+      allow update: if isSignedIn() && resource.data.claimed == false
+        && resource.data.email == request.auth.token.email.lower()
+        && onlyFieldsChanged(['claimed', 'claimedAt', 'claimedBy'])
+        && request.resource.data.claimed == true && request.resource.data.claimedBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/ambassadors/$(resource.data.ambassadorId)).data.authUid == request.auth.uid;
+      allow create, delete: if canWrite();
+    }
+
+
+    // Private review drafts; applicant PII stays in ambApplications.
+    match /ambassadorDrafts/{id} {
+      allow read: if isAdmin();
+      allow write: if canWrite();
+    }
+    match /courseCollaboratorEmails/{id} {
+      allow read: if isAdmin();
+      allow write: if canWrite();
+    }
+    match /courseCollaborators/{id} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.authUid == request.auth.uid);
+      allow create, delete: if canWrite();
+      allow update: if canWrite() || (
+        isSignedIn() && resource.data.authUid == '' && resource.data.status == 'Active'
+        && request.auth.token.email.lower() == resource.data.email
+        && onlyFieldsChanged(['authUid']) && request.resource.data.authUid == request.auth.uid
+        && get(/databases/$(database)/documents/courseCollaboratorInvites/$(resource.data.inviteToken)).data.claimed == false
+        && get(/databases/$(database)/documents/courseCollaboratorInvites/$(resource.data.inviteToken)).data.collaboratorId == id
+        && getAfter(/databases/$(database)/documents/courseCollaboratorInvites/$(resource.data.inviteToken)).data.claimed == true
+        && getAfter(/databases/$(database)/documents/courseCollaboratorInvites/$(resource.data.inviteToken)).data.claimedBy == request.auth.uid
+      );
+    }
+    match /courseCollaboratorInvites/{id} {
+      // A claimed invite may contain a private email and its token can be known.
+      allow get: if resource.data.claimed == false || isAdmin() || (isSignedIn() && resource.data.get('claimedBy', '') == request.auth.uid);
+      allow list: if isAdmin();
+      allow create, delete: if canWrite();
+      allow update: if isSignedIn() && resource.data.claimed == false
+        && request.auth.token.email.lower() == resource.data.email
+        && onlyFieldsChanged(['claimed', 'claimedBy'])
+        && request.resource.data.claimed == true && request.resource.data.claimedBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/courseCollaborators/$(resource.data.collaboratorId)).data.authUid == request.auth.uid;
+    }
+    // No student email/payment details in this ledger. Only admin can mint,
+    // revoke or adjust a credit; owners can read only their records.
+    match /courseReferralCredits/{id} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow write: if canWrite();
     }
 
     // ── WEBINARS ───────────────────────────────────────────────────────────
@@ -179,11 +229,12 @@ service cloud.firestore {
     match /courses/{id} {
       allow read: if isAdmin() || resource.data.status == 'Active';
       allow create, delete: if canWrite();
-      allow update: if canWrite() || onlyFieldsChanged(['enrollmentSeq', 'updatedAt']);
+      allow update: if canWrite() || (onlyFieldsChanged(['enrollmentSeq', 'updatedAt']) && request.resource.data.enrollmentSeq == resource.data.get('enrollmentSeq', 0) + 1);
     }
     match /courseEnrollments/{id} {
-      allow create: if true;
-      allow read, update, delete: if isAdmin();
+      allow create: if request.resource.data.status == 'Pending' && !request.resource.data.keys().hasAny(['referralPartnerName', 'referralCommission']);
+      allow read: if isAdmin();
+      allow update, delete: if canWrite();
     }
     match /courseEnrollmentKeys/{id} {
       allow get, create: if true;
@@ -380,8 +431,8 @@ service cloud.firestore {
     //    approveToBallot transaction, but this collection has no public
     //    create path at all — only canWrite() may write here. ─────────────
     match /ambBallot/{id} {
-      allow read: if true;
-      allow write: if canWrite();
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // ── ambApplications — PRIVATE collection: admin get/list; public
@@ -517,7 +568,7 @@ service cloud.firestore {
     }
     match /ambVotes/{id} {
       allow read: if isAdmin();
-      allow create: if isValidVote(request.resource.data) && votingOpen();
+      allow create: if false;
       allow update, delete: if false;
     }
 
@@ -526,7 +577,7 @@ service cloud.firestore {
     //    only; never update/delete. ───────────────────────────────────────
     match /ambVoterKeys/{id} {
       allow get, list: if isAdmin();
-      allow create: if request.resource.data.keys().hasOnly(['createdAt']) && votingOpen();
+      allow create: if false;
       allow update, delete: if false;
     }
 
@@ -544,8 +595,8 @@ service cloud.firestore {
         && d.winners is list;
     }
     match /ambResults/{id} {
-      allow read: if true;
-      allow write: if canWrite() && (id != 'latest' || isValidResults(request.resource.data));
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // Block everything else

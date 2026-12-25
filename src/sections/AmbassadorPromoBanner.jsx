@@ -52,12 +52,6 @@ export default function AmbassadorPromoBanner() {
     secondary = { label: 'View Roles', to: '/ambassador' }
   } else if (status === 'upcoming') {
     subtext = `Applications open on ${formatKarachiDisplay(new Date(applicationsOpen).toISOString())}`
-  } else if (status === 'voting') {
-    subtext = 'Cast your vote for your campus leadership.'
-    primary = { label: 'Vote Now', to: '/vote' }
-  } else if (status === 'results') {
-    subtext = 'Winners have been announced.'
-    primary = { label: 'See Winners', to: '/ambassador/results' }
   } else if (status === 'applications_closed') {
     subtext = 'Applications for this cycle have closed.'
   }

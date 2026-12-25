@@ -1,3 +1,4 @@
+import { currentCourseReferral } from '../lib/courseReferrals'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { CheckCircle } from 'lucide-react'
@@ -69,6 +70,7 @@ export default function CourseLinkedForm({ course }) {
 
       if (course.type === 'Paid') {
         const { enrollmentId: newId } = await courseEnrollmentsService.add(course.id, {
+          courseReferralCode: currentCourseReferral(),
           fullName, email, whatsapp, responses, formId: course.registrationFormId, amountDue, consent: true,
         })
         setEnrollmentId(newId)

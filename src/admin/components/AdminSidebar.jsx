@@ -79,8 +79,7 @@ const GROUPS = [
     items: [
       { id: 'ambApplications', label: 'Applications',   icon: Megaphone },
       { id: 'ambUniversities', label: 'Universities',    icon: Building2 },
-      { id: 'ambElection',     label: 'Election Settings', icon: Vote },
-      { id: 'ambResults',      label: 'Results',           icon: BarChart3 },
+      { id: 'ambElection',     label: 'Programme Settings', icon: Vote },
     ],
   },
   {
