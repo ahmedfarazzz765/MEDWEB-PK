@@ -16,6 +16,8 @@ import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
 import { ambassadorsService, settingsService, formsService, studentsDbService, ambassadorInvitesService, ambassadorRanksService, webinarsService } from '../../firebase/services'
 import { computeAmbassadorRank, DEFAULT_RANK_THRESHOLDS } from '../../lib/ambassadorRank'
+import { APPOINTMENT_CATEGORIES, APPOINTMENT_ROLES, LEGACY_ROLES, categoryForRole, rolesForCategory, validAppointment, displayAppointmentRole } from '../../lib/ambassadorAppointments'
+import { makeAmbassadorCard } from '../../lib/ambassadorCard'
 import {
   sendAmbassadorWelcomeEmail, sendAmbassadorPointsUpdateEmail,
   sendAmbassadorRemovedEmail, sendAmbassadorUpdatedEmail,
@@ -49,13 +51,8 @@ function diffAmbassadorFields(before, after) {
   return changes
 }
 
-// The consolidated Rank dropdown — replaces the old separate Role + Rank
-// (tier) dropdowns, which overlapped confusingly with this ambassador-type
-// concept. See migrateLegacyRank() below for how existing records move over.
-export const RANK_OPTIONS = [
-  'Head Ambassador', 'Regional Ambassador', 'Campus Ambassador',
-  'Male Head Ambassador', 'Female Head Ambassador', 'Ambassador',
-]
+// All old and new appointment roles; referral-performance rank is independent.
+export const RANK_OPTIONS = APPOINTMENT_ROLES
 
 // Same option set as the Form Builder's dedicated "Semester" field type
 // (src/pages/DynamicForm.jsx / WebinarRegisterModal.jsx), kept in sync by convention.
@@ -70,18 +67,9 @@ const rankBg = {
   'Male Head Ambassador': '#ecfeff', 'Female Head Ambassador': '#fdf2f8', 'Ambassador': '#f8fafc',
 }
 
-// Old role → closest new Rank option. Roles with no sensible equivalent map
-// to '' so the admin has to consciously reassign them, per the migration
-// requirement ("don't silently drop data" — the original `role`/`rank`
-// fields are left untouched on the doc, only a new `rank` value is set).
-const LEGACY_ROLE_TO_RANK = {
-  'Campus Ambassador': 'Campus Ambassador',
-  'Regional Lead': 'Regional Ambassador',
-}
-
 const emptyForm = () => ({
   name: '', university: '', city: '', gender: '',
-  rank: '', status: 'Active', students: 0, points: 0, imageUrl: '', cnic: '',
+  rank: '', appointmentCategory: 'legacy', status: 'Active', students: 0, points: 0, imageUrl: '', cnic: '',
   email: '', phone: '',
   ambCode: '',
   degreeProgram: '', semester: '',
@@ -109,9 +97,7 @@ function makeColumns(openEdit, handleDelete, rankThresholds, onIssueLogin, issui
     { key: 'university', label: 'University',  render: v => <span className="text-gray-500 text-xs">{v}</span> },
     { key: 'city',       label: 'City' },
     { key: 'gender',     label: 'Gender',      render: v => v ? <span className="text-xs text-gray-500 capitalize">{v}</span> : <span className="text-xs text-gray-300 italic">—</span> },
-    { key: 'rank',       label: 'Rank',        render: v => v
-      ? <span className="text-xs font-bold px-2 py-0.5 rounded-full border" style={{ background: rankBg[v], color: rankColors[v], borderColor: `${rankColors[v]}33` }}>{v}</span>
-      : <span className="text-xs text-gray-300 italic">Unassigned</span> },
+    { key: 'rank', label: 'Assigned role', render: (v,row) => { const label=displayAppointmentRole(row); const color=rankColors[label]||'#1655c3'; return <span className="text-xs font-bold px-2 py-0.5 rounded-full border" style={{background:rankBg[label]||'#eff6ff',color,borderColor:color+'33'}}>{label}</span> } },
     { key: 'students',   label: 'Referred',    render: v => <span className="font-bold text-[#64ac37]">{v || 0}</span> },
     { key: 'points',     label: 'Points',      render: (v, row) => {
       const { rank } = computeAmbassadorRank(v || 0, row.gender, rankThresholds)
@@ -236,16 +222,7 @@ export default function AdminAmbassadors() {
     const unsub = ambassadorsService.listen(rows => {
       setData(rows)
       setLoading(false)
-      // One-time background migration: any record with a legacy `role`
-      // field (from before Role+Rank were consolidated into one Rank
-      // dropdown) gets its new `rank` value inferred and `rankMigrated`
-      // set so it's never re-processed. Fresh records never have `role`
-      // at all, so they're skipped here permanently — no infinite loop.
-      rows.forEach(row => {
-        if (row.rankMigrated || row.role === undefined) return
-        const mapped = LEGACY_ROLE_TO_RANK[row.role] || ''
-        ambassadorsService.update(row.id, { rank: mapped, rankMigrated: true }).catch(() => {})
-      })
+      // Never rewrite assigned roles while reading a profile. Existing roles remain intact.
     })
     return unsub
   }, [])
@@ -254,14 +231,14 @@ export default function AdminAmbassadors() {
   // `order` matching its current position (already createdAt-desc, so
   // nothing's visual order changes) the next time this admin list loads.
   useEffect(() => {
-    if (loading) return
+    if (loading || !canWrite) return
     const missing = data.filter(a => a.order === undefined || a.order === null)
     if (missing.length === 0) return
     missing.forEach(a => {
       const idx = data.findIndex(x => x.id === a.id)
       ambassadorsService.update(a.id, { order: idx }).catch(() => {})
     })
-  }, [data, loading])
+  }, [data, loading, canWrite])
 
   const handleReorderAmbassadors = reordered => {
     setData(reordered) // optimistic
@@ -272,7 +249,7 @@ export default function AdminAmbassadors() {
   const openEdit = row => {
     setForm({
       name: row.name, university: row.university, city: row.city, gender: row.gender || '',
-      rank: row.rank || '', status: row.status, students: row.students || 0, points: row.points || 0,
+      rank: row.appointmentRole || row.rank || row.role || '', appointmentCategory: row.appointmentCategory || (LEGACY_ROLES.includes(row.rank || row.role) ? 'legacy' : categoryForRole(row.rank || row.role)), status: row.status, students: row.students || 0, points: row.points || 0,
       imageUrl: row.imageUrl || '', cnic: row.cnic || '',
       email: row.email || '', phone: row.phone || '',
       ambCode: row.ambCode || '',
@@ -296,6 +273,8 @@ export default function AdminAmbassadors() {
 
   const handleSave = async () => {
     if (!form.name.trim()) return
+    const legacyUnchanged = modal === 'edit' && form.rank === (editOriginal?.appointmentRole || editOriginal?.rank || editOriginal?.role || '')
+    if (!validAppointment(form.appointmentCategory,form.rank) && !legacyUnchanged) { toast.error('Select a valid appointment category and role.'); return }
     setSaving(true)
     try {
       // Lowercased so PortfolioPage.jsx's ambassadorsService.getByEmail()
@@ -303,6 +282,10 @@ export default function AdminAmbassadors() {
       // other email-keyed lookup in this app) reliably matches regardless
       // of how the admin typed it here.
       const payload = { ...form, email: form.email ? form.email.trim().toLowerCase() : form.email }
+      if (validAppointment(form.appointmentCategory,form.rank)) Object.assign(payload,{ appointmentRole:form.rank,role:form.rank,rankMigrated:true })
+      if (modal==='edit' && form.cardImageUrl?.startsWith('data:image/jpeg') && (form.name!==editOriginal?.name || form.university!==editOriginal?.university || form.rank!==(editOriginal?.appointmentRole || editOriginal?.rank) || form.imageUrl!==editOriginal?.imageUrl)) {
+        payload.cardImageUrl=await makeAmbassadorCard({fullName:form.name,universityName:form.university,photoDataUrl:form.imageUrl},form.rank,editId,form.ambCode)
+      }
       if (modal === 'add') {
         await ambassadorsService.add(payload)
         if (payload.email) {
@@ -445,11 +428,12 @@ export default function AdminAmbassadors() {
         <h3 className="font-bold text-[#1a1a1a] text-sm mb-4">Rank Distribution</h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
           {RANK_OPTIONS.map(rank => {
-            const count = data.filter(a => a.rank === rank).length
+            const count = data.filter(a => displayAppointmentRole(a) === rank).length
+            const color=rankColors[rank]||'#1655c3'
             return (
-              <div key={rank} className="rounded-2xl p-4 text-center border" style={{ background: rankBg[rank], borderColor: `${rankColors[rank]}33` }}>
-                <div className="text-2xl font-black" style={{ color: rankColors[rank] }}>{count}</div>
-                <div className="text-xs font-bold mt-1" style={{ color: rankColors[rank] }}>{rank}</div>
+              <div key={rank} className="rounded-2xl p-4 text-center border" style={{ background: rankBg[rank]||'#eff6ff', borderColor: color+'33' }}>
+                <div className="text-2xl font-black" style={{ color }}>{count}</div>
+                <div className="text-xs font-bold mt-1" style={{ color }}>{rank}</div>
               </div>
             )
           })}
@@ -526,10 +510,16 @@ export default function AdminAmbassadors() {
               </FormField>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <FormField label="Rank">
+              <FormField label="Appointment category">
+                <select className={inputCls} value={form.appointmentCategory} onChange={e=>setForm(prev=>({...prev,appointmentCategory:e.target.value,rank:''}))}>
+                  {APPOINTMENT_CATEGORIES.map(c=><option key={c.key} value={c.key}>{c.title}</option>)}
+                </select>
+              </FormField>
+              <FormField label="Assigned role / rank">
                 <select className={inputCls} value={form.rank} onChange={set('rank')}>
-                  <option value="">Select Rank</option>
-                  {RANK_OPTIONS.map(r => <option key={r}>{r}</option>)}
+                  <option value="">Select Role</option>
+                  {form.rank&&!rolesForCategory(form.appointmentCategory).includes(form.rank)&&<option value={form.rank}>{form.rank} (existing — review)</option>}
+                  {rolesForCategory(form.appointmentCategory).map(r=><option key={r}>{r}</option>)}
                 </select>
               </FormField>
               <FormField label="Ambassador Code">

@@ -1,6 +1,6 @@
 import logo from '../assets/medweb.webp'
-const loadImage = src => new Promise((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = reject; im.src = src })
-export async function makeAmbassadorCard(app, rank, id) {
+const loadImage = src => new Promise((resolve, reject) => { const im = new Image(); if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; im.onload = () => resolve(im); im.onerror = reject; im.src = src })
+export async function makeAmbassadorCard(app, rank, id, existingCode) {
   const canvas = document.createElement('canvas')
   canvas.width = 800; canvas.height = 480
   const c = canvas.getContext('2d')
@@ -21,7 +21,7 @@ export async function makeAmbassadorCard(app, rank, id) {
   c.fillStyle = '#0A1B3D'; c.font = 'bold 29px Arial'; c.fillText(app.fullName || '', 215, 221, 525)
   c.fillStyle = '#3d7724'; c.font = 'bold 22px Arial'; c.fillText(rank, 215, 258, 525)
   c.fillStyle = '#45556b'; c.font = '19px Arial'; c.fillText(app.universityName || app.universityOther || '', 215, 294, 525)
-  c.fillText('MW-AMB-' + id.replace(/-/g, '').slice(-12).toUpperCase(), 215, 332)
+  c.fillText(existingCode || 'MW-AMB-' + id.replace(/-/g, '').slice(-12).toUpperCase(), 215, 332)
   c.fillStyle = '#0A1B3D'; c.fillRect(25, 385, 750, 67); c.fillStyle = '#fff'; c.font = '18px Arial'
   c.fillText('medwebpk.com  •  Official Ambassador Programme', 48, 425)
   return canvas.toDataURL('image/jpeg', 0.8)

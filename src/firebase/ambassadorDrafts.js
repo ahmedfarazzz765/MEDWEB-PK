@@ -1,6 +1,7 @@
 import { collection, doc, getDocs, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore'
 import { db } from './config'
 import { ambassadorsService } from './services'
+import { effectiveDraft, normalizeDraftAppointment, appointmentFingerprint, draftHasConsent, identityFingerprint } from '../lib/ambassadorAppointments' 
 const drafts = collection(db, 'ambassadorDrafts')
 const apps = collection(db, 'ambApplications')
 const ambassadors = collection(db, 'ambassadors')
@@ -23,55 +24,77 @@ export async function stageApplication(id) {
   })
 }
 export async function syncAmbassadorDrafts() {
-  const [source, existing] = await Promise.all([getDocs(apps), ambassadorsService.getAll()])
+  const [source, existing, currentDrafts] = await Promise.all([getDocs(apps), ambassadorsService.getAll(), getDocs(drafts)])
+  const existingIds = new Set(currentDrafts.docs.map(d => d.id))
   let staged = 0
   for (const a of source.docs) {
     const app = a.data()
-    if (!eligible(app) || app.ambassadorProfileId) continue
+    if (!eligible(app) || app.ambassadorProfileId || existingIds.has(a.id)) continue
     if (existing.some(p => (normal(p.email) && normal(p.email) === normal(app.email)) || (phone(p.phone) && phone(p.phone) === phone(app.whatsapp)))) continue
     if (await stageApplication(a.id)) staged++
   }
   return staged
 }
-export async function activateDraft(id, rank, cardImageUrl) {
+export async function saveDraftAppointment(id, input) {
+  const appointment = normalizeDraftAppointment(input)
+  return runTransaction(db, async tx => {
+    const draftRef = doc(drafts, id), appRef = doc(apps, id)
+    const [d, a] = await Promise.all([tx.get(draftRef), tx.get(appRef)])
+    if (!d.exists() || d.data().status !== 'Draft' || !a.exists() || !eligible(a.data())) throw new Error('Draft is no longer editable.')
+    tx.update(draftRef, { appointment, updatedAt: serverTimestamp() })
+    return appointment
+  })
+}
+
+export async function recordDraftDisplayConsent(id, expectedIdentity) {
+  return runTransaction(db, async tx => {
+    const draftRef = doc(drafts, id), appRef = doc(apps, id)
+    const [d,a] = await Promise.all([tx.get(draftRef),tx.get(appRef)])
+    if (!d.exists() || d.data().status !== 'Draft' || !a.exists() || !eligible(a.data())) throw new Error('Draft is no longer editable.')
+    const actual = effectiveDraft({ ...d.data(), application:a.data() })
+    if (identityFingerprint(actual.details) !== expectedIdentity) throw new Error('Applicant details changed. Review before recording consent.')
+    tx.update(draftRef, { displayConsent: { identity:expectedIdentity, recordedAt:serverTimestamp() }, updatedAt:serverTimestamp() })
+  })
+}
+
+export async function activateDraft(id, expectedAppointment, cardImageUrl) {
   const token = crypto.randomUUID().replace(/-/g, '')
-  const draftRef = doc(drafts, id)
+  const draftRef = doc(drafts, id), appRef = doc(apps, id)
   const draftSnap = await getDoc(draftRef)
   const publicId = draftSnap.data()?.profileId
   if (!publicId) throw new Error('Draft is missing a profile ID.')
   const ref = doc(ambassadors, publicId)
-  const appRef = doc(apps, id)
-  // Deterministic profile ID prevents duplicate final approvals. Check the
-  // legacy directory too, without overwriting manual profiles.
   const appSnap = await getDoc(appRef)
   if (!appSnap.exists()) throw new Error('Application no longer exists.')
-  const original = appSnap.data()
-  const email = normal(original.email)
-  if (!email || !rank.trim()) throw new Error('Email and rank are required.')
+  const appointment = normalizeDraftAppointment(expectedAppointment, { requireRole:true })
+  const email = appointment.details.email
+  const contact = appointment.details.whatsapp
   const existing = await ambassadorsService.getAll()
-  if (existing.some(p => p.id !== publicId && ((normal(p.email) && normal(p.email) === email) || (phone(p.phone) && phone(p.phone) === phone(original.whatsapp))))) throw new Error('A matching manual profile already exists; review it instead of creating a duplicate.')
+  if (existing.some(p => p.id !== publicId && ((normal(p.email) && normal(p.email) === email) || (phone(p.phone) && phone(p.phone) === phone(contact))))) throw new Error('A matching manual profile already exists; review it instead of creating a duplicate.')
   const profile = await runTransaction(db, async tx => {
-    const [a, d, p] = await Promise.all([tx.get(appRef), tx.get(draftRef), tx.get(ref)])
+    const [a,d,p] = await Promise.all([tx.get(appRef),tx.get(draftRef),tx.get(ref)])
     if (!a.exists() || !d.exists() || d.data().status !== 'Draft' || p.exists() || !eligible(a.data())) throw new Error('Draft is no longer eligible.')
-    const app = a.data()
-    if (app.displayConsent !== true) throw new Error('Applicant has not consented to public name/photo display. Obtain their consent before activation.')
-    if (normal(app.email) !== email) throw new Error('Application changed; refresh before approving.')
+    const row = { ...d.data(), application:a.data() }
+    const current = normalizeDraftAppointment(effectiveDraft(row), { requireRole:true })
+    if (appointmentFingerprint(current) !== appointmentFingerprint(appointment)) throw new Error('Draft changed. Refresh and review before approving.')
+    if (!draftHasConsent(row,current)) throw new Error('Applicant has not consented to public name/photo display. Obtain their consent before activation.')
+    const app = current.details, rank = current.role
     const payload = {
-      name: app.fullName || '', university: app.universityName || app.universityOther || '',
-      degreeProgram: app.department || '', semester: app.semester || '', gender: app.gender || '',
-      city: app.city || '', rank: rank.trim(), role: app.roleTitle || '', applicationCategory: app.role || '',
-      status: 'Active', points: 0, students: 0, ranking: 0, ambCode: 'MW-AMB-' + publicId.replace(/-/g, '').slice(-12).toUpperCase(),
-      imageUrl: app.photoDataUrl || '', cardImageUrl, letterIssued: true,
-      appointmentDate: new Date().toISOString().slice(0, 10), hasLogin: false,
-      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      name: app.fullName, university: app.universityName || app.universityOther, degreeProgram: app.department,
+      semester: app.semester, gender: app.gender.toLowerCase(), city: app.city, rank, role:rank, appointmentRole:rank,
+      appointmentCategory:current.category, applicationCategory:a.data().role || '', rankMigrated:true,
+      status:'Active', points:0, students:0, ranking:0,
+      ambCode:'MW-AMB-'+publicId.replace(/-/g,'').slice(-12).toUpperCase(), imageUrl:app.photoDataUrl, cardImageUrl,
+      letterIssued:true, appointmentDate:new Date().toISOString().slice(0,10), hasLogin:false,
+      createdAt:serverTimestamp(), updatedAt:serverTimestamp(),
     }
-    tx.set(ref, payload)
-    tx.set(doc(db, 'ambassadorInvites', token), { ambassadorId: publicId, name: payload.name, email, claimed: false, createdAt: serverTimestamp() })
-    tx.update(draftRef, { status: 'Active', profileId: publicId, inviteToken: token, activatedAt: serverTimestamp() })
-    tx.update(appRef, { status: 'approved', ambassadorProfileId: publicId, updatedAt: serverTimestamp() })
+    tx.set(ref,payload)
+    tx.set(doc(db,'ambassadorInvites',token),{ambassadorId:publicId,name:payload.name,email,claimed:false,createdAt:serverTimestamp()})
+    tx.update(draftRef,{status:'Active',profileId:publicId,inviteToken:token,appointedRole:rank,activatedAt:serverTimestamp()})
+    tx.update(appRef,{status:'approved',ambassadorProfileId:publicId,updatedAt:serverTimestamp()})
     return payload
   })
   // Existing public-list rebuild mechanism is triggered by service update.
-  await ambassadorsService.update(publicId, { letterIssued: true }).catch(() => {})
-  return { profile: { id: publicId, ...profile }, token }
+  await ambassadorsService.update(publicId,{letterIssued:true}).catch(()=>{})
+  return {profile:{id:publicId,...profile},token}
 }

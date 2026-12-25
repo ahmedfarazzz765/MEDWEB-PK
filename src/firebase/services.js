@@ -189,8 +189,8 @@ function rebuildSiteData() {
       // referralCode/hasLogin (personal/internal, never meant to reach a
       // public read; AmbassadorProfilePage.jsx's own single-doc getOne()
       // is untouched by this and still has the full doc for its own use).
-      .map(({ id, name, university, city, gender, rank, ranking, status, students, points, imageUrl, cardImageUrl, ambCode, degreeProgram, semester, socialLinks, order }) =>
-        ({ id, name, university, city, gender, rank, ranking, status, students, points, imageUrl, cardImageUrl, ambCode, degreeProgram, semester, socialLinks, order }))),
+      .map(({ id, name, university, city, gender, rank, role, appointmentRole, appointmentCategory, ranking, status, students, points, imageUrl, ambCode, degreeProgram, semester, socialLinks, order }) =>
+        ({ id, name, university, city, gender, rank, role, appointmentRole, appointmentCategory, ranking, status, students, points, imageUrl, ambCode, degreeProgram, semester, socialLinks, order }))),
     getAll('testimonials', orderBy('createdAt', 'desc')).then(rows => rows.filter(r => (r.status || 'Approved') === 'Approved')),
     getAll(COLS.team, orderBy('createdAt', 'desc')).then(applyManualOrder),
     getAll('teamCategories', orderBy('createdAt', 'desc')).then(applyManualOrder),
