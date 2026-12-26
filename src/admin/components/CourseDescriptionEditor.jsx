@@ -3,6 +3,8 @@ import StarterKit from '@tiptap/starter-kit'
 import TextAlign from '@tiptap/extension-text-align'
 import { TextStyle, FontSize } from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
+import EditorFontSize from './EditorFontSize'
+import { EditorLineSpacing, LINE_SPACING } from './editorLineSpacing'
 import { Bold, Italic, Underline, Strikethrough, Highlighter, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, AlignJustify, Quote, Undo2, Redo2 } from 'lucide-react'
 import { plainDescriptionToHtml, sanitizeCourseDescription, courseDescriptionClass } from '../../lib/courseDescription'
 
@@ -11,7 +13,7 @@ export default function CourseDescriptionEditor({ value, plainText, onChange }) 
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] }, code: false, codeBlock: false, horizontalRule: false, link: false }),
       TextAlign.configure({ types: ['heading', 'paragraph'], alignments: ['left', 'center', 'right', 'justify'] }),
-      TextStyle, FontSize, Highlight,
+      TextStyle, FontSize, Highlight, EditorLineSpacing,
     ],
     content: value ? sanitizeCourseDescription(value) : plainDescriptionToHtml(plainText),
     shouldRerenderOnTransaction: true,
@@ -43,12 +45,9 @@ export default function CourseDescriptionEditor({ value, plainText, onChange }) 
       }} className="rounded-md border border-gray-200 bg-white px-2 py-1.5 text-xs">
         <option value="paragraph">Normal text</option><option value="h2">Heading</option><option value="h3">Subheading</option>
       </select>
-      <select aria-label="Font size" value={editor.getAttributes('textStyle').fontSize || ''} onChange={e => {
-        const chain = editor.chain().focus()
-        if (e.target.value) chain.setFontSize(e.target.value).run()
-        else chain.unsetFontSize().run()
-      }} className="rounded-md border border-gray-200 bg-white px-2 py-1.5 text-xs">
-        <option value="">Default size</option>{[13,15,18,20,24].map(n => <option key={n} value={n + 'px'}>{n} px</option>)}
+      <EditorFontSize editor={editor} />
+      <select aria-label="Line spacing" title="Line spacing" value={editor.getAttributes('paragraph').lineHeight || editor.getAttributes('heading').lineHeight || '1.5'} onChange={e => editor.chain().focus().setLineHeight(e.target.value).run()} className="rounded-md border border-gray-200 bg-white px-2 py-1.5 text-xs">
+        {LINE_SPACING.map(n => <option key={n} value={n}>{n === '1' ? 'Single' : n === '2' ? 'Double' : n + ' ×'}</option>)}
       </select>
       {separator}
       {action('Bold', Bold, c => c.toggleBold(), editor.isActive('bold'))}
