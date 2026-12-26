@@ -25,7 +25,7 @@ const emptyForm = () => ({
   description: '', shortDescription: '', fullDescription: '',
   students: 0, revenue: 'PKR 0', rating: 0, imageUrl: '',
   whatsapp: '03291692899', courseDuration: '', tags: [], featured: false,
-  posterImage: '', driveLink: '', lectures: [],
+  posterImage: '', driveLink: '', lectures: [], faqs: [],
   // Form Builder link — same field name/pattern as webinars'
   // registrationFormId, empty = built-in enrollment form fallback.
   registrationFormId: '',
@@ -140,6 +140,7 @@ export default function AdminCourses() {
       imageUrl: row.imageUrl || '', whatsapp: row.whatsapp || '03291692899',
       courseDuration: row.courseDuration || '', tags: Array.isArray(row.tags) ? row.tags : [], featured: !!row.featured,
       posterImage: row.posterImage || '', driveLink: row.driveLink || '', lectures: Array.isArray(row.lectures) ? row.lectures : [],
+      faqs: Array.isArray(row.faqs) ? row.faqs.map(f => ({ question: String(f?.question || ''), answer: String(f?.answer || '') })) : [],
       category: row.category === 'Workshop' ? 'Workshop' : 'Course', fee: row.fee || 0,
       ambassadorReferralAmount: row.ambassadorReferralAmount ?? '', collaboratorReferralAmount: row.collaboratorReferralAmount ?? '', referralCollaboratorIds: row.referralCollaboratorIds || [],
       registrationFormId: row.registrationFormId || '',
@@ -193,8 +194,24 @@ export default function AdminCourses() {
     ...prev, lectures: prev.lectures.map((l, idx) => idx === i ? { ...l, [field]: e.target.value } : l),
   }))
 
+  const addFaq = () => setForm(prev => ({ ...prev, faqs: [...prev.faqs, { question: '', answer: '' }] }))
+  const removeFaq = index => setForm(prev => ({ ...prev, faqs: prev.faqs.filter((_, i) => i !== index) }))
+  const setFaq = (index, field) => e => setForm(prev => ({
+    ...prev, faqs: prev.faqs.map((faq, i) => i === index ? { ...faq, [field]: e.target.value } : faq),
+  }))
+
   const handleSave = async () => {
     if (!form.title.trim()) return
+    const faqs = form.faqs.map(f => ({ question: f.question.trim(), answer: f.answer.trim() }))
+      .filter(f => f.question || f.answer)
+    if (faqs.some(f => !f.question || !f.answer)) {
+      toast.error('Complete both the question and answer for every FAQ.'); return
+    }
+    const previous = data.find(c => c.id === editId)
+    const isLaunch = modal === 'add' || previous?.status !== 'Active'
+    if (form.status === 'Active' && !faqs.length && (isLaunch || (previous?.faqs || []).length > 0)) {
+      toast.error('Add at least one complete FAQ before publishing a course.'); return
+    }
     if ([form.ambassadorReferralAmount, form.collaboratorReferralAmount].some(v => v !== '' && v != null && (!Number.isSafeInteger(Number(v)) || Number(v) < 0))) { toast.error('Referral amounts must be non-negative whole PKR values.'); return }
     setSaving(true)
     try {
@@ -204,6 +221,7 @@ export default function AdminCourses() {
       const { joiningLink, discountEndsAt, registrationClosesAt, ...rest } = form
       const coursePayload = {
         ...rest,
+        faqs,
         // originalPrice/discountPrice stored as real numbers — discountPrice's
         // own input binds to a plain string (so an empty box means "no
         // discount" rather than coercing to 0 on every keystroke), so this is
@@ -377,6 +395,30 @@ export default function AdminCourses() {
             <FormField label="Full Description (shown on the Course Detail Page)">
               <textarea className={inputCls} rows={4} value={form.fullDescription} onChange={set('fullDescription')} placeholder="The complete course description…" />
             </FormField>
+            <section className="border border-gray-200 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <h4 className="font-bold text-sm">Frequently Asked Questions (FAQs)</h4>
+                <button type="button" onClick={addFaq} className="inline-flex items-center gap-1 text-sm font-semibold text-[#1655c3]">
+                  <Plus size={16} /> Add FAQ
+                </button>
+              </div>
+              <p className="text-xs text-gray-500">Add course-specific questions and answers. At least one complete FAQ is required for new active courses.</p>
+              {form.faqs.map((faq, index) => (
+                <div key={index} className="border border-gray-100 rounded-lg p-3 space-y-2 bg-gray-50">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold">FAQ {index + 1}</span>
+                    <button type="button" aria-label={`Remove FAQ ${index + 1}`} onClick={() => removeFaq(index)}
+                      className="text-red-500 hover:text-red-700"><X size={16} /></button>
+                  </div>
+                  <FormField label="Question">
+                    <input className={inputCls} value={faq.question} onChange={setFaq(index, 'question')} placeholder="e.g. Who can enroll?" maxLength={250} />
+                  </FormField>
+                  <FormField label="Answer">
+                    <textarea className={inputCls} rows={3} value={faq.answer} onChange={setFaq(index, 'answer')} placeholder="Provide a clear answer" maxLength={1500} />
+                  </FormField>
+                </div>
+              ))}
+            </section>
             <div className="grid grid-cols-3 gap-4">
               <FormField label="Status">
                 <select className={inputCls} value={form.status} onChange={set('status')}>
