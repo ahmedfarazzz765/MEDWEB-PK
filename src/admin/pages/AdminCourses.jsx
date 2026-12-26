@@ -308,7 +308,7 @@ export default function AdminCourses() {
         })}
       </SortableGrid>
 
-      <AdminCoursePartners partners={partners} refresh={refreshPartners} canWrite={canWrite} />
+      <AdminCoursePartners partners={partners} courses={data} refresh={refreshPartners} canWrite={canWrite} />
       <DataTable title="All Courses" columns={columns} data={data} searchKey="title" emptyMessage="No courses yet — click Add Course to create one"
         actions={canWrite && <AdminButton size="sm" onClick={openAdd}>+ Add Course</AdminButton>}
       />
