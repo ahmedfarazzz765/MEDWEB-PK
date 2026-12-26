@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify'
 
-const SIZES = ['13px', '15px', '18px', '20px', '24px']
+const validSize = size => /^\d+(?:\.\d+)?px$/.test(size) && parseFloat(size) >= 2 && parseFloat(size) <= 120
+const LINE_SPACING = ['1', '1.15', '1.5', '2', '2.5', '3']
 const ALIGNMENTS = ['left', 'center', 'right', 'justify']
 const escapeText = text => text.replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -28,9 +29,11 @@ export function sanitizeCourseDescription(html, purifier = DOMPurify) {
   for (const el of fragment.querySelectorAll('[style]')) {
     const align = el.style.textAlign
     const size = el.style.fontSize
+    const spacing = el.style.lineHeight
     el.removeAttribute('style')
     if (['P', 'H2', 'H3'].includes(el.tagName) && ALIGNMENTS.includes(align)) el.style.textAlign = align
-    if (el.tagName === 'SPAN' && SIZES.includes(size)) el.style.fontSize = size
+    if (el.tagName === 'SPAN' && validSize(size)) el.style.fontSize = size
+    if (['P', 'H2', 'H3', 'LI'].includes(el.tagName) && LINE_SPACING.includes(spacing)) el.style.lineHeight = spacing
   }
   const container = fragment.ownerDocument.createElement('div')
   container.append(fragment)
