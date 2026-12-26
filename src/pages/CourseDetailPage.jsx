@@ -27,8 +27,9 @@ export default function CourseDetailPage() {
   const [course, setCourse] = useState(null)
   const [loading, setLoading] = useState(true)
 
+  useEffect(() => { window.scrollTo(0, 0) }, [slugOrId])
+
   useEffect(() => {
-    window.scrollTo(0, 0)
     if (siteDataLoading) return
     // siteData.courses carries the full course doc (not a trimmed card
     // shape) — a cache hit here means zero extra reads. Only a course not
@@ -37,12 +38,14 @@ export default function CourseDetailPage() {
     // all) falls back to a live fetch.
     const cached = siteCourses.find(c => c.slug === slugOrId || c.id === slugOrId)
     if (cached) { setCourse(cached); setLoading(false); return }
+    let cancelled = false
     setLoading(true)
     coursesService.getBySlug(slugOrId)
       .then(c => c || coursesService.getOne(slugOrId))
-      .then(c => setCourse(c))
-      .catch(() => setCourse(null))
-      .finally(() => setLoading(false))
+      .then(c => { if (!cancelled) setCourse(c) })
+      .catch(() => { if (!cancelled) setCourse(null) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [slugOrId, siteCourses, siteDataLoading])
 
   // Accessed by its raw doc ID (an old shared link) but the course now
