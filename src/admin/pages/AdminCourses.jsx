@@ -1,4 +1,5 @@
 import AdminCoursePartners from './AdminCoursePartners'
+import { COURSE_STAGES, getCourseStage } from '../../lib/courseStage'
 import CourseDescriptionEditor from '../components/CourseDescriptionEditor'
 import { referralPartners } from '../../firebase/referralPartners'
 import { useState, useEffect } from 'react'
@@ -22,7 +23,7 @@ import { karachiLocalToIso, karachiLocalToMs, isoToKarachiLocal } from '../../li
 
 const emptyForm = () => ({
   title: '', instructor: '', instructorImage: '', qualification: '', type: 'Free', status: 'Active',
-  category: 'Course', fee: 0, ambassadorReferralAmount: '', collaboratorReferralAmount: '', referralCollaboratorIds: [],
+  category: 'Course', courseStage: 'Upcoming', fee: 0, ambassadorReferralAmount: '', collaboratorReferralAmount: '', referralCollaboratorIds: [],
   description: '', shortDescription: '', fullDescription: '', fullDescriptionHtml: '',
   students: 0, revenue: 'PKR 0', rating: 0, imageUrl: '',
   whatsapp: '03291692899', courseDuration: '', tags: [], featured: false,
@@ -142,7 +143,7 @@ export default function AdminCourses() {
       courseDuration: row.courseDuration || '', tags: Array.isArray(row.tags) ? row.tags : [], featured: !!row.featured,
       posterImage: row.posterImage || '', driveLink: row.driveLink || '', lectures: Array.isArray(row.lectures) ? row.lectures : [],
       faqs: Array.isArray(row.faqs) ? row.faqs.map(f => ({ question: String(f?.question || ''), answer: String(f?.answer || '') })) : [],
-      category: row.category === 'Workshop' ? 'Workshop' : 'Course', fee: row.fee || 0,
+      category: row.category === 'Workshop' ? 'Workshop' : 'Course', courseStage: getCourseStage(row), fee: row.fee || 0,
       ambassadorReferralAmount: row.ambassadorReferralAmount ?? '', collaboratorReferralAmount: row.collaboratorReferralAmount ?? '', referralCollaboratorIds: row.referralCollaboratorIds || [],
       registrationFormId: row.registrationFormId || '',
       eventDate: row.eventDate || '', startTime: row.startTime || '', endTime: row.endTime || '', platform: row.platform || '', joiningLink: '',
@@ -443,6 +444,12 @@ export default function AdminCourses() {
                 <span className="text-sm font-semibold text-gray-700">Featured Course</span>
               </label>
             </div>
+            <FormField label="Course stage (homepage display)">
+              <select className={inputCls} value={form.courseStage} onChange={set('courseStage')}>
+                {COURSE_STAGES.map(stage => <option key={stage}>{stage}</option>)}
+              </select>
+              <p className="text-xs text-gray-500 mt-1">Upcoming and in-progress courses stay pinned with a blue-green frame. Completed courses move in the carousel. Publishing status and enrollment settings are separate.</p>
+            </FormField>
             {form.type === 'Paid' && <section className="border rounded-xl p-4 space-y-3">
               <h3 className="font-bold">Course referral programme</h3><p className="text-xs text-gray-500">Leave amount blank to disable; 0 tracks enrollments without commission.</p>
               <FormField label="Ambassador commission (PKR per confirmed enrollment)"><input className={inputCls} type="number" min="0" step="1" value={form.ambassadorReferralAmount ?? ''} onChange={set('ambassadorReferralAmount')}/></FormField>
