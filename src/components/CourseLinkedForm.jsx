@@ -24,6 +24,7 @@ export default function CourseLinkedForm({ course }) {
   const [successConfig, setSuccessConfig] = useState({ message: '', links: [] })
   const [loading, setLoading] = useState(true)
   const [values, setValues] = useState({})
+  const [studentAffiliation, setStudentAffiliation] = useState('')
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
   const [enrollmentId, setEnrollmentId] = useState('')
@@ -43,6 +44,7 @@ export default function CourseLinkedForm({ course }) {
   const setField = (key, val) => setValues(prev => ({ ...prev, [key]: val }))
 
   const handleSubmit = async () => {
+    if (!['MEDWEB', 'ASGHCA', 'Other'].includes(studentAffiliation)) { setError('Please select your student affiliation.'); return }
     const checkable = visibleFields(fields, values)
     const missing = checkable.filter(f => f.required && f.type !== 'checkbox' && !String(values[f.key] || '').trim())
     if (missing.length) { setError(`Please fill: ${missing.map(m => m.label).join(', ')}`); return }
@@ -71,7 +73,7 @@ export default function CourseLinkedForm({ course }) {
       if (course.type === 'Paid') {
         const { enrollmentId: newId } = await courseEnrollmentsService.add(course.id, {
           courseReferralCode: currentCourseReferral(),
-          fullName, email, whatsapp, responses, formId: course.registrationFormId, amountDue, consent: true,
+          fullName, email, whatsapp, responses, studentAffiliation, formId: course.registrationFormId, amountDue, consent: true,
         })
         setEnrollmentId(newId)
         sendCourseEnrollmentReceivedEmail({ name: fullName, email, courseTitle: course.title, enrollmentId: newId, amountDue }).catch(() => {})
@@ -85,7 +87,7 @@ export default function CourseLinkedForm({ course }) {
         // keyed by field.key), not courseEnrollments — there's no
         // payment step here that needs that collection's approval flow.
         await formsService.addSubmission({
-          formId: course.registrationFormId, values: clean, courseId: course.id, courseTitle: course.title,
+          formId: course.registrationFormId, values: clean, studentAffiliation, courseId: course.id, courseTitle: course.title,
           submittedAt: new Date().toISOString(),
         })
         // Still a real course enrollment (free, not paid) — the Student
@@ -144,6 +146,12 @@ export default function CourseLinkedForm({ course }) {
 
   return (
     <div className="space-y-5">
+      <div>
+        <label htmlFor="course-student-affiliation" className="block text-xs font-semibold text-gray-600 mb-1.5">Student of <span className="text-red-500">*</span></label>
+        <select id="course-student-affiliation" className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 bg-gray-50" value={studentAffiliation} onChange={e => setStudentAffiliation(e.target.value)} required>
+          <option value="">Select your affiliation</option><option value="MEDWEB">MEDWEB</option><option value="ASGHCA">ASGHCA</option><option value="Other">Other</option>
+        </select>
+      </div>
       <DynamicFormFields fields={fields} values={values} setField={setField} onUploadError={msg => setError('Upload failed: ' + msg)} />
       {error && <p className="text-red-500 text-xs">{error}</p>}
       <motion.button
