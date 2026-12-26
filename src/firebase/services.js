@@ -4,7 +4,7 @@ import { updateCourseEnrollmentStatus } from './courseReferralLedger'
 
 import {
   collection, doc, addDoc, setDoc, updateDoc, deleteDoc,
-  getDocs, getDoc, query, where, orderBy, limit, startAfter,
+  getDocs, getDoc, getDocFromServer, query, where, orderBy, limit, startAfter,
   serverTimestamp, increment, onSnapshot, runTransaction, writeBatch, getCountFromServer, Timestamp,
 } from 'firebase/firestore'
 import { db, auth } from './config'
@@ -240,19 +240,29 @@ function rebuildSiteData() {
 }
 // Fire-and-forget wrapper — an admin save shouldn't wait on (or fail over)
 // the cache rebuild; errors are logged, never thrown back at the caller.
+let rebuildQueue = Promise.resolve()
+function queueSiteDataRebuild() {
+  // Serialize rebuilds from this admin tab so rapid successive saves do not
+  // publish older snapshots after newer ones.
+  const next = rebuildQueue.catch(() => {}).then(rebuildSiteData)
+  rebuildQueue = next
+  return next
+}
 function triggerSiteDataRebuild() {
-  rebuildSiteData().catch(err => console.error('siteData rebuild failed:', err))
+  queueSiteDataRebuild().catch(err => console.error('siteData rebuild failed:', err))
 }
 
 export const siteDataService = {
   get: async () => {
-    const snap = await getDoc(doc(db, 'public', 'siteData'))
+    const snap = await getDocFromServer(doc(db, 'public', 'siteData'))
     return snap.exists() ? snap.data() : null
   },
+  listen: (callback, onError) => onSnapshot(doc(db, 'public', 'siteData'),
+    snap => callback(snap.exists() ? snap.data() : null), onError),
   // Manual repair/backfill — wired to the "Rebuild public cache" button in
   // the admin dashboard. Awaited (unlike the automatic triggerSiteDataRebuild
   // above) so the button can show success/failure.
-  rebuild: rebuildSiteData,
+  rebuild: queueSiteDataRebuild,
 }
 
 // Old webinar docs stored a single speaker as three flat fields
