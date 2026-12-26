@@ -19,6 +19,9 @@ test('rich formatting survives sanitization', () => {
   assert.match(html, /<ul><li><p>Bullet/)
   assert.match(html, /<ol start="2">/)
 })
+test('custom numeric size and line spacing survive', () => {
+  assert.match(sanitize('<p style="line-height:1.15"><span style="font-size:42.5px">Text</span></p>'), /line-height: 1.15;.*font-size: 42.5px/)
+})
 test('script, arbitrary CSS, media and event handlers are rejected', () => {
   const html = sanitize('<p style="position:fixed;background:url(evil);text-align:right" onclick="alert(1)">Text</p><script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">Link</a><span style="font-size:9999px">Big</span>')
   assert.equal(html, '<p style="text-align: right;">Text</p>Link<span>Big</span>')
