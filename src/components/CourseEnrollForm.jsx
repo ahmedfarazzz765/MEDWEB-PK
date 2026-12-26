@@ -24,7 +24,7 @@ export default function CourseEnrollForm({ course }) {
   const [enrollmentId, setEnrollmentId] = useState('')
   const { amountDue } = getCoursePricing(course)
   const [form, setForm] = useState({
-    name: '', email: '', whatsapp: '', institution: '', qualification: '', city: '',
+    name: '', email: '', whatsapp: '', institution: '', qualification: '', city: '', studentAffiliation: '',
     paymentMethod: 'Bank Transfer', transactionId: '', amountPaid: amountDue || '', paymentDate: '',
     paymentProofUrl: '', consent: false,
   })
@@ -35,6 +35,7 @@ export default function CourseEnrollForm({ course }) {
     if (!form.name.trim() || !form.email.trim() || !form.whatsapp.trim()) {
       setError('Please fill in your name, email and WhatsApp number.'); return
     }
+    if (!['MEDWEB', 'ASGHCA', 'Other'].includes(form.studentAffiliation)) { setError('Please select your student affiliation.'); return }
     if (!EMAIL_RE.test(form.email)) { setError('Please enter a valid email address.'); return }
     if (!form.transactionId.trim() || !form.amountPaid || !form.paymentDate) {
       setError('Please fill in your transaction ID, amount paid and payment date.'); return
@@ -47,7 +48,7 @@ export default function CourseEnrollForm({ course }) {
       const { enrollmentId: newId } = await courseEnrollmentsService.add(course.id, {
           courseReferralCode: currentCourseReferral(),
         name: form.name.trim(), email: form.email.trim(), whatsapp: form.whatsapp.trim(),
-        institution: form.institution.trim(), qualification: form.qualification.trim(), city: form.city.trim(),
+        institution: form.institution.trim(), qualification: form.qualification.trim(), city: form.city.trim(), studentAffiliation: form.studentAffiliation,
         paymentMethod: form.paymentMethod, transactionId: form.transactionId.trim(),
         amountPaid: form.amountPaid, amountDue, paymentDate: form.paymentDate, paymentProofUrl: form.paymentProofUrl,
         consent: true,
@@ -117,6 +118,15 @@ export default function CourseEnrollForm({ course }) {
         <div>
           <label className="block text-xs font-semibold text-gray-600 mb-1.5">Qualification / Semester</label>
           <input className={inputCls} value={form.qualification} onChange={set('qualification')} placeholder="e.g. Pharm-D, 6th Semester" />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-gray-600 mb-1.5" htmlFor="course-student-affiliation">Student of <span className="text-red-500">*</span></label>
+          <select id="course-student-affiliation" className={inputCls} value={form.studentAffiliation} onChange={set('studentAffiliation')} required>
+            <option value="">Select your affiliation</option>
+            <option value="MEDWEB">MEDWEB</option>
+            <option value="ASGHCA">ASGHCA</option>
+            <option value="Other">Other</option>
+          </select>
         </div>
         <div>
           <label className="block text-xs font-semibold text-gray-600 mb-1.5">Payment Method</label>
