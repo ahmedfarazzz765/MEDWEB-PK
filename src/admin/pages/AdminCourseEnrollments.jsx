@@ -212,9 +212,9 @@ export default function AdminCourseEnrollments({ course, onClose }) {
       const allResponseKeys = Array.from(new Set(all.flatMap(r => Object.keys(r.responses || {}))))
       downloadCsv(
         `${(course.title || 'course').replace(/\s+/g, '_')}_enrollments.csv`,
-        ['Enrollment ID', 'Name', 'Email', 'WhatsApp', 'Institution', 'Transaction ID', 'Amount Paid', 'Amount Due', 'Payment Date', 'Status', ...allResponseKeys],
+        ['Enrollment ID', 'Name', 'Email', 'WhatsApp', 'Institution', 'Student Affiliation', 'Transaction ID', 'Amount Paid', 'Amount Due', 'Payment Date', 'Status', ...allResponseKeys],
         all.map(r => [
-          r.enrollmentId, r.name, r.email, r.whatsapp, r.institution, r.transactionId,
+          r.enrollmentId, r.name, r.email, r.whatsapp, r.institution, r.studentAffiliation || '', r.transactionId,
           r.amountPaid, r.amountDue, r.paymentDate, r.status,
           ...allResponseKeys.map(k => r.responses?.[k] ?? ''),
         ])
@@ -232,6 +232,7 @@ export default function AdminCourseEnrollments({ course, onClose }) {
     { key: 'name', label: 'Name', render: (v, row) => <span className="font-semibold text-[#1a1a1a]">{nameOf(row)}</span> },
     { key: 'email', label: 'Email', render: v => <span className="text-gray-500 text-xs">{v}</span> },
     { key: 'whatsapp', label: 'WhatsApp' },
+    { key: 'studentAffiliation', label: 'Student of', render: v => v || '—' },
     { key: 'amountPaid', label: 'Amount Paid', render: (v, row) => v ? <span className="font-bold text-[#64ac37]">PKR {Number(v).toLocaleString()}</span> : <span className="text-gray-300">—</span> },
     { key: 'amountDue', label: 'Amount Due', render: v => v ? <span className="font-bold text-[#1655c3]">PKR {Number(v).toLocaleString()}</span> : <span className="text-gray-300">—</span> },
     { key: 'status', label: 'Status', render: v => {
@@ -363,7 +364,7 @@ export default function AdminCourseEnrollments({ course, onClose }) {
             {/* Fixed fields the built-in form always has */}
             {[
               ['Enrollment ID', detailRow.enrollmentId], ['Email', detailRow.email], ['WhatsApp', detailRow.whatsapp],
-              ['Institution', detailRow.institution], ['Qualification', detailRow.qualification], ['City', detailRow.city],
+              ['Institution', detailRow.institution], ['Student of', detailRow.studentAffiliation], ['Qualification', detailRow.qualification], ['City', detailRow.city],
               ['Payment Method', detailRow.paymentMethod], ['Transaction ID', detailRow.transactionId],
               ['Amount Paid', detailRow.amountPaid ? `PKR ${Number(detailRow.amountPaid).toLocaleString()}` : ''],
               ['Amount Due', detailRow.amountDue ? `PKR ${Number(detailRow.amountDue).toLocaleString()}` : ''],
