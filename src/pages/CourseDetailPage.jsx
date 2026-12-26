@@ -13,6 +13,7 @@ import CourseLinkedForm from '../components/CourseLinkedForm'
 import CourseRegistrationGate from '../components/CourseRegistrationGate'
 import PaymentInstructions from '../components/PaymentInstructions'
 import CoursePriceTag from '../components/CoursePriceTag'
+import { sanitizeCourseDescription, courseDescriptionClass } from '../lib/courseDescription'
 import SEO, { SITE_URL } from '../components/SEO'
 
 export default function CourseDetailPage() {
@@ -103,6 +104,7 @@ export default function CourseDetailPage() {
   const lectures = Array.isArray(course.lectures) ? course.lectures : []
   const tags = Array.isArray(course.tags) ? course.tags : []
   const fullDescription = course.fullDescription || course.description
+  const formattedDescription = sanitizeCourseDescription(course.fullDescriptionHtml)
   const faqs = Array.isArray(course.faqs) ? course.faqs.filter(f => typeof f?.question === 'string' && f.question.trim() && typeof f?.answer === 'string' && f.answer.trim()) : []
   const instructorInitials = (course.instructor || '?').replace(/^Dr\.?\s*/i, '').split(' ').map(n => n[0]).slice(0, 2).join('')
 
@@ -267,9 +269,11 @@ export default function CourseDetailPage() {
               </div>
             )}
 
-            {fullDescription && (
+            {formattedDescription ? (
+              <div className={courseDescriptionClass} dangerouslySetInnerHTML={{ __html: formattedDescription }} />
+            ) : fullDescription ? (
               <p className="text-gray-600 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line">{fullDescription}</p>
-            )}
+            ) : null}
 
             {course.certificateNote && (
               <div className="flex items-start gap-3 p-4 rounded-xl border border-amber-100 bg-amber-50">
