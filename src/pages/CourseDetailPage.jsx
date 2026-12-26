@@ -100,6 +100,7 @@ export default function CourseDetailPage() {
   const lectures = Array.isArray(course.lectures) ? course.lectures : []
   const tags = Array.isArray(course.tags) ? course.tags : []
   const fullDescription = course.fullDescription || course.description
+  const faqs = Array.isArray(course.faqs) ? course.faqs.filter(f => typeof f?.question === 'string' && f.question.trim() && typeof f?.answer === 'string' && f.answer.trim()) : []
   const instructorInitials = (course.instructor || '?').replace(/^Dr\.?\s*/i, '').split(' ').map(n => n[0]).slice(0, 2).join('')
 
   const isWorkshop = course.category === 'Workshop'
@@ -300,6 +301,20 @@ export default function CourseDetailPage() {
                   ))}
                 </div>
               </div>
+            )}
+
+            {faqs.length > 0 && (
+              <section aria-labelledby="course-faq-heading" className="border-t border-gray-100 pt-6">
+                <h2 id="course-faq-heading" className="font-bold text-[#1a1a1a] text-lg mb-4">Frequently Asked Questions</h2>
+                <div className="space-y-2">
+                  {faqs.map((faq, index) => (
+                    <details key={index} className="group rounded-xl border border-gray-200 bg-white">
+                      <summary className="cursor-pointer px-4 py-3 font-semibold text-sm text-[#1a1a1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1655c3]">{faq.question}</summary>
+                      <p className="px-4 pb-4 text-sm leading-relaxed text-gray-600 whitespace-pre-line">{faq.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              </section>
             )}
 
             {(course.type === 'Paid' || course.registrationFormId) ? (

@@ -6,7 +6,6 @@ import { isRegistrationClosed } from '../lib/coursePricing'
 import { useSiteSettings } from '../hooks/useSiteSettings'
 import { useSiteData } from '../hooks/useSiteData'
 import SectionHeading from '../components/SectionHeading'
-import InfiniteMarquee from '../components/InfiniteMarquee'
 import CardRowSkeleton from '../components/CardRowSkeleton'
 import SectionEmptyState from '../components/SectionEmptyState'
 import BrandWatermark from '../components/BrandWatermark'
@@ -94,18 +93,19 @@ export default function CoursesHighlight() {
   const { courses: rawCourses, loading: coursesLoading } = useSiteData()
   const h = useSiteSettings(HEADING_DEFAULTS)
 
-  // siteData.courses is already Active-only. Prefer courses that aren't
-  // explicitly inactive/draft/archived; if every course happens to be in
-  // that state, fall back to showing them anyway rather than hiding real
-  // admin-entered courses outright. This is the "Featured Courses" section
-  // — show only courses marked featured; if none are marked yet, fall back
-  // to all eligible courses so the section doesn't go blank before any
-  // admin sets the flag.
+  // Show each public active course once, respecting the admin order within
+  // featured and non-featured groups. Featured items are prioritized instead
+  // of hiding every other course when just one has been featured.
   const courses = coursesLoading ? null : (() => {
-    const visible = rawCourses.filter(r => !['Inactive', 'Draft', 'Hidden', 'Archived'].includes(r.status))
-    const eligible = visible.length > 0 ? visible : rawCourses
-    const featured = eligible.filter(r => r.featured === true)
-    return featured.length > 0 ? featured : eligible
+    const seen = new Set()
+    const eligible = (rawCourses || []).filter(c => {
+      if (!c || (c.status && c.status !== 'Active')) return false
+      const key = c.slug || c.id
+      if (!key || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    return [...eligible.filter(c => c.featured === true), ...eligible.filter(c => c.featured !== true)]
   })()
 
   return (
@@ -126,15 +126,11 @@ export default function CoursesHighlight() {
         ) : courses.length === 0 ? (
           <SectionEmptyState message="Courses will appear here once added in the admin panel." />
         ) : (
-          <InfiniteMarquee
-            items={courses}
-            pauseOnHover
-            showNav
-            gap={20}
-            itemClassName="w-[min(85vw,320px)] sm:w-[300px]"
-            keyFn={(c, i) => c.id || i}
-            renderItem={(c, i) => <CourseCard c={c} i={i} />}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
+            {courses.map((course, index) => (
+              <CourseCard key={course.id || course.slug} c={course} i={index} />
+            ))}
+          </div>
         )}
       </div>
     </section>

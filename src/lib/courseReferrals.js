@@ -24,3 +24,27 @@ export function summarizeCredits(credits) {
     return acc
   }, { count: 0, amount: 0 })
 }
+
+/** Public campaign URL, never an invitation or authentication credential. */
+export function collaboratorCampaignLink(course, partner, origin = 'https://medwebpk.com') {
+  if (!partner?.id || partner.status !== 'Active' || !parseCourseReferral('C.' + partner.id)
+      || !(course?.slug || course?.id) || referralAmount(course, 'collaborator', partner.id) === null) return ''
+  return origin.replace(/\/$/, '') + '/courses/' + encodeURIComponent(course.slug || course.id)
+    + '?ref=' + encodeURIComponent('C.' + partner.id)
+}
+
+export function collaboratorCampaignMessage(course, partner, url) {
+  return [
+    'Assalam-o-Alaikum ' + partner.name + ',',
+    '',
+    'Thank you for collaborating with MEDWEB. Here is your dedicated campaign and registration link for ' + course.title + ':',
+    '',
+    url,
+    '',
+    'Please use this link in your social media posts, WhatsApp groups and promotional campaigns so enrollments can be attributed to your collaboration.',
+    ...(!partner.authUid ? ['', 'Please activate your collaborator account using your private invitation before enrollments are approved.'] : []),
+    '',
+    'Best regards,',
+    'Team MEDWEB',
+  ].join('\n')
+}
