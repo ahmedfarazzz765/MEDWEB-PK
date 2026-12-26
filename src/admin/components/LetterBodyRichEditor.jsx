@@ -1,147 +1,105 @@
 import { useEditor, EditorContent } from '@tiptap/react'
-import { Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import TextAlign from '@tiptap/extension-text-align'
-import { TextStyle, FontSize } from '@tiptap/extension-text-style'
-import {
-  Bold, Italic, Highlighter, List, AlignLeft, AlignCenter, AlignRight, AlignJustify,
-} from 'lucide-react'
+import { TextStyle, FontSize, FontFamily, Color } from '@tiptap/extension-text-style'
+import EditorFontSize from './EditorFontSize'
+import { EditorLineSpacing, LINE_SPACING } from './editorLineSpacing'
+import { Bold, Italic, Underline, Strikethrough, Highlighter, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, AlignJustify, Undo2, Redo2, Eraser, Indent, Outdent } from 'lucide-react'
 
-// Tiptap ships no official line-height extension — this adds a `lineHeight`
-// attribute (rendered as an inline style) to paragraphs and list items, the
-// only two block types the letter body actually uses.
-const LineHeight = Extension.create({
-  name: 'lineHeight',
-  addOptions() {
-    return { types: ['paragraph', 'listItem'] }
-  },
-  addGlobalAttributes() {
-    return [{
-      types: this.options.types,
-      attributes: {
-        lineHeight: {
-          default: null,
-          parseHTML: el => el.style.lineHeight || null,
-          renderHTML: attrs => (attrs.lineHeight ? { style: `line-height: ${attrs.lineHeight}` } : {}),
-        },
-      },
-    }]
-  },
-  addCommands() {
-    return {
-      setLineHeight: lineHeight => ({ commands }) =>
-        this.options.types.every(type => commands.updateAttributes(type, { lineHeight })),
-    }
-  },
-})
-
-const LINE_HEIGHTS = [
-  { label: 'Single', value: '1' },
-  { label: '1.5×', value: '1.5' },
-  { label: 'Double', value: '2' },
+const FONTS = [
+  { label: 'Default font', value: '' },
+  { label: 'Arial', value: 'Arial, sans-serif' },
+  { label: 'Calibri', value: 'Calibri, Arial, sans-serif' },
+  { label: 'Times New Roman', value: 'Times New Roman, serif' },
+  { label: 'Georgia', value: 'Georgia, serif' },
+  { label: 'Courier New', value: 'Courier New, monospace' },
 ]
+const COLORS = ['#111827','#0A1B3D','#1655c3','#15803d','#b91c1c','#6b7280']
 
-const FONT_SIZES = Array.from({ length: 53 }, (_, i) => `${i + 8}px`)
-
-const btnCls = active =>
-  `p-2 rounded-lg transition-colors ${active ? 'bg-[#1655c3] text-white' : 'text-gray-600 hover:bg-gray-100'}`
-
-// Rich-text editor for the Ambassador Letter body. A deliberately smaller
-// toolbar than the blog RichTextEditor.jsx (bold/highlight/italic/line
-// spacing/bullets/alignment/font size only) — this is one formal letter body, not a
-// blog post, so headings/links/images/blockquotes don't apply here.
-// {name}/{code}/etc. placeholders are just plain text inside the editor —
-// fillTokens() in ambassadorLetterGenerator.js substitutes them by regex
-// over the saved HTML string, same as it did over plain text before.
 export default function LetterBodyRichEditor({ value, onChange, onBlur }) {
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ heading: false }),
+      StarterKit.configure({ heading: { levels: [2, 3] }, code: false, codeBlock: false, horizontalRule: false, link: false }),
       Highlight,
       TextStyle,
       FontSize,
-      TextAlign.configure({ types: ['paragraph', 'listItem'], alignments: ['left', 'center', 'right', 'justify'] }),
-      LineHeight,
+      FontFamily,
+      Color,
+      TextAlign.configure({ types: ['heading', 'paragraph', 'listItem'], alignments: ['left', 'center', 'right', 'justify'] }),
+      EditorLineSpacing,
     ],
     content: value || '',
     shouldRerenderOnTransaction: true,
     editorProps: {
-      attributes: {
-        class: 'letter-body min-h-[200px] px-4 py-3 focus:outline-none',
-      },
+      attributes: { class: 'letter-body min-h-[240px] px-4 py-3 focus:outline-none', 'aria-label': 'Ambassador letter body', role: 'textbox', 'aria-multiline': 'true' },
     },
-    // Local state (and therefore the live preview box) updates on every
-    // keystroke; the actual Firestore write only happens on blur, same
-    // cadence as the plain textarea this replaced.
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
     onBlur: ({ editor }) => onBlur?.(editor.getHTML()),
   })
-
   if (!editor) return null
 
-  const activeLineHeight = LINE_HEIGHTS.find(l => editor.isActive('paragraph', { lineHeight: l.value }))?.value || '1'
-  const activeFontSize = editor.getAttributes('textStyle').fontSize || ''
-  const fontSizes = activeFontSize && !FONT_SIZES.includes(activeFontSize)
-    ? [activeFontSize, ...FONT_SIZES] : FONT_SIZES
-
-  const changeFontSize = event => {
-    const size = event.target.value
+  // Formatting buttons may run after the editor blurs. Persist the resulting
+  // markup, not just the pre-command HTML, for the downloaded letter.
+  const apply = command => {
     const before = editor.getHTML()
-    const chain = editor.chain().focus()
-    if (size) chain.setFontSize(size).run()
-    else chain.unsetFontSize().run()
-    // Selecting a native dropdown can blur the editor *before* the mark is
-    // applied. Persist the actual post-command HTML as well, so the change
-    // is saved even if the admin immediately closes the page.
+    command(editor.chain().focus()).run()
     const after = editor.getHTML()
-    if (after !== before) onBlur?.(after)
+    if (before !== after) onBlur?.(after)
   }
+  const action = (label, Icon, command, active = false, disabled = false, toggle = true) =>
+    <button type="button" aria-label={label} title={label} aria-pressed={toggle ? active : undefined} disabled={disabled}
+      onMouseDown={e => e.preventDefault()} onClick={() => apply(command)}
+      className={'p-2 rounded-md disabled:opacity-30 transition-colors ' + (active ? 'bg-[#1655c3] text-white' : 'text-gray-600 hover:bg-gray-100')}><Icon size={16} /></button>
 
+  const divider = <span className="w-px h-6 bg-gray-200 mx-1" aria-hidden="true" />
+  const dropdown = 'text-xs border border-gray-200 rounded-md px-2 py-1.5 bg-white'
+  const activeFont = editor.getAttributes('textStyle').fontFamily || ''
+  const activeColor = editor.getAttributes('textStyle').color || ''
+  const activeSpacing = editor.getAttributes('paragraph').lineHeight || editor.getAttributes('heading').lineHeight || editor.getAttributes('listItem').lineHeight || '1'
+  const format = editor.isActive('heading', { level: 2 }) ? 'h2' : editor.isActive('heading', { level: 3 }) ? 'h3' : 'paragraph'
   return (
-    <div className="border border-gray-200 rounded-xl overflow-hidden bg-gray-50">
-      <div className="flex flex-wrap items-center gap-1 p-2 border-b border-gray-200 bg-white">
-        <button type="button" onClick={() => editor.chain().focus().toggleBold().run()} className={btnCls(editor.isActive('bold'))} title="Bold"><Bold size={15} /></button>
-        <button type="button" onClick={() => editor.chain().focus().toggleItalic().run()} className={btnCls(editor.isActive('italic'))} title="Italic"><Italic size={15} /></button>
-        <button type="button" onClick={() => editor.chain().focus().toggleHighlight().run()} className={btnCls(editor.isActive('highlight'))} title="Highlight"><Highlighter size={15} /></button>
-        <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} className={btnCls(editor.isActive('bulletList'))} title="Bullet List"><List size={15} /></button>
-
-        <div className="w-px h-6 bg-gray-200 mx-1" />
-
-        <button type="button" onClick={() => editor.chain().focus().setTextAlign('left').run()} className={btnCls(editor.isActive({ textAlign: 'left' }))} title="Align Left"><AlignLeft size={15} /></button>
-        <button type="button" onClick={() => editor.chain().focus().setTextAlign('center').run()} className={btnCls(editor.isActive({ textAlign: 'center' }))} title="Align Center"><AlignCenter size={15} /></button>
-        <button type="button" onClick={() => editor.chain().focus().setTextAlign('right').run()} className={btnCls(editor.isActive({ textAlign: 'right' }))} title="Align Right"><AlignRight size={15} /></button>
-        <button type="button" onClick={() => editor.chain().focus().setTextAlign('justify').run()} className={btnCls(editor.isActive({ textAlign: 'justify' }))} title="Justify"><AlignJustify size={15} /></button>
-
-        <div className="w-px h-6 bg-gray-200 mx-1" />
-
-        <label className="flex items-center gap-1 text-xs text-gray-600">
-          Font size
-          <select
-            aria-label="Font size"
-            title="Change selected text size (px)"
-            value={activeFontSize}
-            onChange={changeFontSize}
-            className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white cursor-pointer"
-          >
-            <option value="">Default</option>
-            {fontSizes.map(size => <option key={size} value={size}>{size}</option>)}
-          </select>
-        </label>
-
-        <select
-          value={activeLineHeight}
-          onChange={e => editor.chain().focus().setLineHeight(e.target.value).run()}
-          className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white cursor-pointer"
-          title="Line spacing"
-        >
-          {LINE_HEIGHTS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
+    <div className="border border-gray-200 rounded-xl overflow-hidden bg-white">
+      <div role="group" aria-label="Letter formatting" className="flex flex-wrap items-center gap-1 p-2 border-b border-gray-200 bg-gray-50">
+        <select aria-label="Paragraph style" className={dropdown} value={format} onChange={e => apply(c => e.target.value === 'h2' ? c.setHeading({ level: 2 }) : e.target.value === 'h3' ? c.setHeading({ level: 3 }) : c.setParagraph())}>
+          <option value="paragraph">Normal text</option><option value="h2">Heading</option><option value="h3">Subheading</option>
         </select>
+        <select aria-label="Font family" className={dropdown} value={activeFont} onChange={e => apply(c => e.target.value ? c.setFontFamily(e.target.value) : c.unsetFontFamily())}>
+          {activeFont && !FONTS.some(f => f.value === activeFont) && <option value={activeFont}>{activeFont}</option>}
+          {FONTS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+        </select>
+        <EditorFontSize editor={editor} onApply={onBlur} />
+        <select aria-label="Text color" className={dropdown} value={activeColor} onChange={e => apply(c => e.target.value ? c.setColor(e.target.value) : c.unsetColor())}>
+          <option value="">Text color</option>
+          {activeColor && !COLORS.includes(activeColor) && <option value={activeColor}>{activeColor}</option>}
+          {COLORS.map((c, i) => <option key={c} value={c} style={{ color: c }}>{['Black','Navy','Blue','Green','Red','Gray'][i]}</option>)}
+        </select>
+        {divider}
+        {action('Bold', Bold, c => c.toggleBold(), editor.isActive('bold'))}
+        {action('Italic', Italic, c => c.toggleItalic(), editor.isActive('italic'))}
+        {action('Underline', Underline, c => c.toggleUnderline(), editor.isActive('underline'))}
+        {action('Strikethrough', Strikethrough, c => c.toggleStrike(), editor.isActive('strike'))}
+        {action('Highlight', Highlighter, c => c.toggleHighlight(), editor.isActive('highlight'))}
+        {divider}
+        {action('Bullet list', List, c => c.toggleBulletList(), editor.isActive('bulletList'))}
+        {action('Numbered list', ListOrdered, c => c.toggleOrderedList(), editor.isActive('orderedList'))}
+        {action('Decrease list indent', Outdent, c => c.liftListItem('listItem'), false, !editor.can().liftListItem('listItem'), false)}
+        {action('Increase list indent', Indent, c => c.sinkListItem('listItem'), false, !editor.can().sinkListItem('listItem'), false)}
+        {divider}
+        {action('Align left', AlignLeft, c => c.setTextAlign('left'), editor.isActive({ textAlign: 'left' }))}
+        {action('Align center', AlignCenter, c => c.setTextAlign('center'), editor.isActive({ textAlign: 'center' }))}
+        {action('Align right', AlignRight, c => c.setTextAlign('right'), editor.isActive({ textAlign: 'right' }))}
+        {action('Justify', AlignJustify, c => c.setTextAlign('justify'), editor.isActive({ textAlign: 'justify' }))}
+        <select aria-label="Line spacing" title="Line spacing" className={dropdown} value={activeSpacing} onChange={e => apply(c => c.setLineHeight(e.target.value))}>
+          {LINE_SPACING.map(n => <option key={n} value={n}>{n === '1' ? 'Single' : n === '2' ? 'Double' : n + ' ×'}</option>)}
+        </select>
+        {divider}
+        {action('Clear text formatting', Eraser, c => c.unsetAllMarks(), false, false, false)}
+        {action('Undo', Undo2, c => c.undo(), false, !editor.can().undo(), false)}
+        {action('Redo', Redo2, c => c.redo(), false, !editor.can().redo(), false)}
       </div>
-
-      <div className="bg-white max-h-[360px] overflow-y-auto">
-        <EditorContent editor={editor} />
-      </div>
+      <div className="bg-white max-h-[360px] overflow-y-auto"><EditorContent editor={editor} /></div>
+      <p className="border-t border-gray-100 px-3 py-2 text-xs text-gray-500">Choose a size or type a custom number and press Enter. Formatting is saved when applied or when you leave the editor.</p>
     </div>
   )
 }

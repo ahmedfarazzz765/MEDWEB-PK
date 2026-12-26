@@ -1,4 +1,5 @@
 import AdminCoursePartners from './AdminCoursePartners'
+import CourseDescriptionEditor from '../components/CourseDescriptionEditor'
 import { referralPartners } from '../../firebase/referralPartners'
 import { useState, useEffect } from 'react'
 import { BookOpen, Users, Star, Plus, X, Inbox, ExternalLink, Copy } from 'lucide-react'
@@ -22,7 +23,7 @@ import { karachiLocalToIso, karachiLocalToMs, isoToKarachiLocal } from '../../li
 const emptyForm = () => ({
   title: '', instructor: '', instructorImage: '', qualification: '', type: 'Free', status: 'Active',
   category: 'Course', fee: 0, ambassadorReferralAmount: '', collaboratorReferralAmount: '', referralCollaboratorIds: [],
-  description: '', shortDescription: '', fullDescription: '',
+  description: '', shortDescription: '', fullDescription: '', fullDescriptionHtml: '',
   students: 0, revenue: 'PKR 0', rating: 0, imageUrl: '',
   whatsapp: '03291692899', courseDuration: '', tags: [], featured: false,
   posterImage: '', driveLink: '', lectures: [], faqs: [],
@@ -135,7 +136,7 @@ export default function AdminCourses() {
   const openEdit = row => {
     setForm({
       title: row.title, instructor: row.instructor, instructorImage: row.instructorImage || '', qualification: row.qualification || '', type: row.type, status: row.status,
-      description: row.description || '', shortDescription: row.shortDescription || '', fullDescription: row.fullDescription || '',
+      description: row.description || '', shortDescription: row.shortDescription || '', fullDescription: row.fullDescription || '', fullDescriptionHtml: row.fullDescriptionHtml || '',
       students: row.students || 0, revenue: row.revenue || 'PKR 0', rating: row.rating || 0,
       imageUrl: row.imageUrl || '', whatsapp: row.whatsapp || '03291692899',
       courseDuration: row.courseDuration || '', tags: Array.isArray(row.tags) ? row.tags : [], featured: !!row.featured,
@@ -393,7 +394,8 @@ export default function AdminCourses() {
               <textarea className={inputCls} rows={2} value={form.shortDescription} onChange={set('shortDescription')} placeholder="One or two lines shown on the course card…" />
             </FormField>
             <FormField label="Full Description (shown on the Course Detail Page)">
-              <textarea className={inputCls} rows={4} value={form.fullDescription} onChange={set('fullDescription')} placeholder="The complete course description…" />
+              <CourseDescriptionEditor key={editId || 'new'} value={form.fullDescriptionHtml} plainText={form.fullDescription || form.description}
+                 onChange={(html, plain) => setForm(prev => ({ ...prev, fullDescriptionHtml: html, fullDescription: plain }))} />
             </FormField>
             <section className="border border-gray-200 rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">

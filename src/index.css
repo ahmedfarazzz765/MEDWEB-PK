@@ -84,6 +84,12 @@ html { scroll-behavior: smooth; overflow-x: hidden; }
 .letter-body p { margin: 0 0 0.6em; }
 .letter-body p:last-child { margin-bottom: 0; }
 .letter-body ul { margin: 0 0 0.6em 1.4em; list-style: disc; }
+.letter-body ol { margin: 0 0 0.6em 1.4em; list-style: decimal; }
+.letter-body li p { margin-bottom: 0.15em; }
+.letter-body h2 { font-weight: 700; font-size: 1.35em; margin: 0 0 0.5em; }
+.letter-body h3 { font-weight: 700; font-size: 1.15em; margin: 0 0 0.5em; }
+.letter-body u { text-decoration: underline; }
+.letter-body s { text-decoration: line-through; }
 .letter-body li { margin-bottom: 0.25em; }
 .letter-body strong { font-weight: 700; }
 .letter-body em { font-style: italic; }
