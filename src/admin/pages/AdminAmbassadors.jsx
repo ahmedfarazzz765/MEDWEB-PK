@@ -5,7 +5,6 @@ import StatCard    from '../components/StatCard'
 import DataTable   from '../components/DataTable'
 import Modal       from '../components/Modal'
 import FormField, { inputCls } from '../components/FormField'
-import ImageUpload from '../components/ImageUpload'
 import AdminButton from '../components/AdminButton'
 import ActionButtons from '../components/ActionButtons'
 import AmbassadorLetterSettings from '../components/AmbassadorLetterSettings'
@@ -19,7 +18,8 @@ import { ambassadorsService, settingsService, formsService, studentsDbService, a
 import { computeAmbassadorRank, DEFAULT_RANK_THRESHOLDS } from '../../lib/ambassadorRank'
 import { APPOINTMENT_CATEGORIES, APPOINTMENT_ROLES, LEGACY_ROLES, categoryForRole, rolesForCategory, validAppointment, displayAppointmentRole } from '../../lib/ambassadorAppointments'
 import { isCardIssued, isLetterIssued, canIssueAmbassadorDocuments, newAmbassadorIssuanceState } from '../../lib/ambassadorDocuments'
-import { makeAmbassadorCard } from '../../lib/ambassadorCard'
+import { changeAmbassadorDocument, migrateLegacyCredentials, migrateSharedLetterTemplate } from '../../firebase/ambassadorCredentialStore'
+import PhotoCropField from '../../components/PhotoCropField'
 import {
   sendAmbassadorPointsUpdateEmail,
   sendAmbassadorRemovedEmail, sendAmbassadorUpdatedEmail,
@@ -191,18 +191,7 @@ export default function AdminAmbassadors() {
     if (!await confirmDialog((issued ? 'Revoke ' : 'Issue ') + kind + ' for ' + row.name + '?')) return
     setDocumentBusy(row.id + kind)
     try {
-      const latest = await ambassadorsService.getOne(row.id)
-      if (!latest || (!issued && !canIssueAmbassadorDocuments(latest))) throw new Error('The ambassador must activate their login before a document can be issued.')
-      const stillIssued = kind === 'card' ? isCardIssued(latest) : isLetterIssued(latest)
-      if (stillIssued !== issued) throw new Error('Document status changed. Try again.')
-      if (kind === 'card') {
-        const code = row.ambCode || 'MW-AMB-' + row.id.replace(/-/g,'').slice(-12).toUpperCase()
-        const img = issued ? '' : await makeAmbassadorCard({fullName:row.name, universityName:row.university, photoDataUrl:row.imageUrl}, displayAppointmentRole(row), row.id, code)
-        await ambassadorsService.update(row.id, {ambCode:code, cardIssued:!issued, cardImageUrl:img, cardIssuedAt:issued ? null : new Date().toISOString()})
-      } else {
-        if (!issued && !(await settingsService.get())?.ambassadorLetter?.templateUrl) throw new Error('Configure the ambassador letterhead first.')
-        await ambassadorsService.update(row.id, {letterIssued:!issued, letterIssuedAt:issued ? null : new Date().toISOString()})
-      }
+      await changeAmbassadorDocument(row,kind,issued)
     } catch(e) { toast.error(e.message) } finally { setDocumentBusy('') }
   }
   const openReferrals = async row => {
@@ -257,7 +246,7 @@ export default function AdminAmbassadors() {
         facebook: row.socialLinks?.facebook || '', whatsapp: row.socialLinks?.whatsapp || '',
       },
       ranking: row.ranking || 0,
-      cardImageUrl: isCardIssued(row) ? row.cardImageUrl : '',
+      cardImageUrl: '',
     })
     setEditId(row.id); setEditOriginal(row); setModal('edit')
   }
@@ -265,7 +254,6 @@ export default function AdminAmbassadors() {
   const set    = field => e => setForm(prev => ({ ...prev, [field]: e.target.value }))
   const setNum = field => e => setForm(prev => ({ ...prev, [field]: parseInt(e.target.value) || 0 }))
   const setImg = url => setForm(prev => ({ ...prev, imageUrl: url }))
-  const setCardImg = url => setForm(prev => ({ ...prev, cardImageUrl: url }))
   const setSocial = platform => e => setForm(prev => ({ ...prev, socialLinks: { ...prev.socialLinks, [platform]: e.target.value } }))
   const setRanking = n => setForm(prev => ({ ...prev, ranking: n }))
 
@@ -281,9 +269,6 @@ export default function AdminAmbassadors() {
       // of how the admin typed it here.
       const payload = { ...form, email: form.email ? form.email.trim().toLowerCase() : form.email }
       if (validAppointment(form.appointmentCategory,form.rank)) Object.assign(payload,{ appointmentRole:form.rank,role:form.rank,rankMigrated:true })
-      if (modal==='edit' && isCardIssued(editOriginal) && form.cardImageUrl?.startsWith('data:image/jpeg') && (form.name!==editOriginal?.name || form.university!==editOriginal?.university || form.rank!==(editOriginal?.appointmentRole || editOriginal?.rank) || form.imageUrl!==editOriginal?.imageUrl)) {
-        payload.cardImageUrl=await makeAmbassadorCard({fullName:form.name,universityName:form.university,photoDataUrl:form.imageUrl},form.rank,editId,form.ambCode)
-      }
       if (modal === 'add') {
         Object.assign(payload, newAmbassadorIssuanceState())
         await ambassadorsService.add(payload)
@@ -294,7 +279,7 @@ export default function AdminAmbassadors() {
           }).catch(() => {})
         }
       } else {
-        if (!isCardIssued(editOriginal)) delete payload.cardImageUrl
+        delete payload.cardImageUrl
         await ambassadorsService.update(editId, payload)
         if (payload.email) {
           const becameInactive = payload.status === 'Inactive' && editOriginal?.status !== 'Inactive'
@@ -325,6 +310,21 @@ export default function AdminAmbassadors() {
   }
 
   const columns  = makeColumns(openEdit, handleDelete, rankThresholds, setLoginFor, openReferrals, canWrite, handleDocument, documentBusy)
+  const [migrationBusy, setMigrationBusy] = useState(false)
+  const [legacyShared,setLegacyShared]=useState(false)
+  useEffect(()=>{settingsService.get().then(s=>setLegacyShared(!!s?.ambassadorLetter)).catch(()=>{})},[])
+  const needsMigration = data.filter(p=>p.cardImageUrl || (isLetterIssued(p)&&p.letterPrivate!==true))
+  const migrate = async () => {
+    if (!canWrite || migrationBusy || !needsMigration.length && !legacyShared) return
+    if (!await confirmDialog('Move existing issued credentials into private owner-only storage? Issued statuses will be preserved.')) return
+    setMigrationBusy(true)
+    try {
+      for (const row of needsMigration) await migrateLegacyCredentials(row)
+      await migrateSharedLetterTemplate()
+      setLegacyShared(false)
+      toast.success('Existing credentials moved to private storage.')
+    } catch(e){toast.error(e.message)} finally{setMigrationBusy(false)}
+  }
   const active   = data.filter(a => a.status === 'Active').length
   const cities   = [...new Set(data.map(a => a.city))].length
   const referred = data.reduce((acc, a) => acc + (a.students || 0), 0)
@@ -389,7 +389,11 @@ export default function AdminAmbassadors() {
         </div>
       </div>
 
-      <AmbassadorLetterSettings />
+      <AmbassadorLetterSettings roles={data.map(displayAppointmentRole)} />
+      {canWrite && (needsMigration.length>0 || legacyShared) && <div className="glass-solid p-5 border border-amber-200">
+        <h3 className="text-sm font-bold">Protect existing credentials</h3><p className="text-xs text-gray-600 my-2">{needsMigration.length} legacy profile(s) need migration to private storage. Statuses will be preserved.</p>
+        <button onClick={migrate} disabled={migrationBusy} className="rounded-lg bg-[#1655c3] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{migrationBusy?'Moving…':'Move existing credentials to private storage'}</button>
+      </div>}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard icon={Megaphone} label="Total"    value={loading ? '…' : data.length} color="#1655c3" bg="#eff6ff" />
@@ -444,8 +448,8 @@ export default function AdminAmbassadors() {
       {modal && (
         <Modal title={modal === 'add' ? 'Add Ambassador' : 'Edit Ambassador'} onClose={closeModal} wide>
           <div className="space-y-4">
-            <ImageUpload value={form.imageUrl} onChange={setImg} folder="medweb/ambassadors" label="Profile Photo" />
-            {modal === 'edit' && isCardIssued(editOriginal) ? <ImageUpload value={form.cardImageUrl} onChange={setCardImg} folder="medweb/ambassadors/cards" label="Replace issued card image" /> : <p className="text-xs text-gray-500">Public profile only. Issue login from Login details first; card and letter remain pending until account activation and separate admin issuance.</p>}
+            <PhotoCropField value={form.imageUrl} onChange={setImg} label="Profile photo" />
+            <p className="text-xs text-gray-500">Issue credentials from the Documents column after account activation. Issued files remain unchanged unless revoked and reissued.</p>
             <div className="grid grid-cols-2 gap-4">
               <FormField label="Full Name">
                 <input className={inputCls} value={form.name} onChange={set('name')} placeholder="Ali Khan" />

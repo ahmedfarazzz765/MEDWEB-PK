@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listDrafts, syncAmbassadorDrafts, activateDraft, saveDraftAppointment, recordDraftDisplayConsent } from '../../firebase/ambassadorDrafts'
 import { APPOINTMENT_CATEGORIES, categoryTitle, effectiveDraft, normalizeDraftAppointment, rolesForCategory, validAppointment, draftHasConsent, identityFingerprint, appointmentFingerprint } from '../../lib/ambassadorAppointments'
-import { resizeImageToDataUrl } from '../../lib/imageResize'
+import PhotoCropField from '../../components/PhotoCropField'
 import { useConfirm } from '../components/ConfirmDialog'
 import Modal from '../components/Modal'
 import { inputCls } from '../components/FormField'
@@ -31,7 +31,7 @@ function AppointmentSelects({ value, onChange, disabled }) {
 export default function AdminAmbassadorDrafts({ canWrite }) {
   const [rows,setRows] = useState([]), [loading,setLoading] = useState(true), [busy,setBusy] = useState(false)
   const [message,setMessage] = useState(''), [selections,setSelections] = useState({}), [filter,setFilter] = useState('all'), [search,setSearch] = useState('')
-  const [edit,setEdit] = useState(null), [photoBusy,setPhotoBusy] = useState(false)
+  const [edit,setEdit] = useState(null)
   const confirm = useConfirm()
   const refresh = async () => {
     try { const r = await listDrafts(); setRows(r); return r } catch(e) { setMessage(e.message); return [] } finally { setLoading(false) }
@@ -75,12 +75,6 @@ export default function AdminAmbassadorDrafts({ canWrite }) {
     setBusy(true)
     try { const saved=await saveDraftAppointment(row.id,appointment); await recordDraftDisplayConsent(row.id,identityFingerprint(saved.details)); clear(row); await refresh(); setMessage('Public display consent recorded for the reviewed name and photo.') }
     catch(e) { setMessage(e.message) } finally { setBusy(false) }
-  }
-  async function changePhoto(file) {
-    if (!file) return
-    setPhotoBusy(true)
-    try { const photoDataUrl=await resizeImageToDataUrl(file); setEdit(p=>p?{...p,value:{...p.value,details:{...p.value.details,photoDataUrl}}}:p) }
-    catch(e) { setMessage(e.message || 'Could not process the photo.') } finally { setPhotoBusy(false) }
   }
   const displayed = groupList.filter(g=>filter==='all'||filter===g.key)
   return <section className="glass-solid p-5 space-y-5">
@@ -127,7 +121,7 @@ export default function AdminAmbassadorDrafts({ canWrite }) {
         })}
       </div>
     })}
-    {edit&&<Modal title="Edit private ambassador draft" wide onClose={()=>{if(!busy&&!photoBusy)setEdit(null)}}>
+    {edit&&<Modal title="Edit private ambassador draft" wide onClose={()=>{if(!busy)setEdit(null)}}>
       <div className="space-y-4">
         <p className="text-xs text-gray-500">Edits affect the proposed appointment only; the submitted application remains available for reference. Changing name/photo requires a consent review.</p>
         <AppointmentSelects value={edit.value} disabled={busy} onChange={value=>setEdit(p=>({...p,value}))}/>
@@ -139,13 +133,9 @@ export default function AdminAmbassadorDrafts({ canWrite }) {
             </select>
           </label>
         </div>
-        <div className="flex flex-wrap gap-4 items-center">
-          {edit.value.details.photoDataUrl&&<img src={edit.value.details.photoDataUrl} className="w-20 h-20 rounded-lg object-cover" alt="Draft profile photo"/>}
-          <label className="text-xs font-semibold text-gray-600">{photoBusy?'Processing photo…':'Replace photo'}<input className="block mt-1 text-sm" type="file" accept="image/jpeg,image/png,image/webp" disabled={photoBusy||busy} onChange={e=>changePhoto(e.target.files?.[0])}/></label>
-          {edit.value.details.photoDataUrl&&<button className={button} disabled={busy||photoBusy} onClick={()=>setEdit(p=>({...p,value:{...p.value,details:{...p.value.details,photoDataUrl:''}}}))}>Remove photo</button>}
-        </div>
+        <PhotoCropField value={edit.value.details.photoDataUrl} onChange={photoDataUrl=>setEdit(p=>({...p,value:{...p.value,details:{...p.value.details,photoDataUrl}}}))} label="Profile photo" disabled={busy}/>
         {message&&<p className="text-xs text-gray-600" role="status">{message}</p>}
-        <div className="flex justify-end gap-2"><button className={button} disabled={busy||photoBusy} onClick={()=>setEdit(null)}>Cancel</button><button className="bg-[#1655c3] text-white rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50" disabled={busy||photoBusy} onClick={()=>save(edit.row,edit.value,true)}>Save draft</button></div>
+        <div className="flex justify-end gap-2"><button className={button} disabled={busy} onClick={()=>setEdit(null)}>Cancel</button><button className="bg-[#1655c3] text-white rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50" disabled={busy} onClick={()=>save(edit.row,edit.value,true)}>Save draft</button></div>
       </div>
     </Modal>}
   </section>

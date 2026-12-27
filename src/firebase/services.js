@@ -207,7 +207,7 @@ function rebuildSiteData() {
       webinars,
       blogs: blogs.map(({ content, ...rest }) => rest),
       announcements,
-      site: site || {},
+      site: Object.fromEntries(Object.entries(site || {}).filter(([key]) => key !== 'ambassadorLetter')),
       ambassadors,
       testimonials,
       team,

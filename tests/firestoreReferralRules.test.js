@@ -162,3 +162,30 @@ test('uninvited accounts cannot manufacture admin privileges and invited roles c
   await assertSucceeds(updateDoc(ref(invitee, 'adminInvites/valid'), { claimed:true }))
   await assertFails(setDoc(ref(invitee, 'courseReferralCredits/fake'), { ownerUid:'invitee', amount:999 }))
 })
+
+
+test('private ambassador credentials are readable only by active owner and admin, never public or other ambassadors', async () => {
+  const owner=db('owner-credentials','owner@example.test')
+  const credential='ambassadorCredentials/private-test/documents/card'
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const fixtureDb=ctx.firestore()
+    await setDoc(ref(fixtureDb,'ambassadors/private-test'),{name:'Owner',status:'Active',hasLogin:true,authUid:'owner-credentials',cardIssued:true,cardPrivate:true})
+    await setDoc(ref(fixtureDb,credential),{cardImageUrl:'data:image/jpeg;base64,AAAA'})
+  })
+  await assertSucceeds(getDoc(ref(anon(),'ambassadors/private-test')))
+  await assertFails(getDoc(ref(anon(),credential)))
+  await assertFails(getDoc(ref(other(),credential)))
+  await assertSucceeds(getDoc(ref(owner,credential)))
+  await assertSucceeds(getDoc(ref(editor(),credential)))
+  await assertFails(setDoc(ref(owner,credential),{cardImageUrl:'fake'}))
+  await assertFails(updateDoc(ref(editor(),'ambassadors/private-test'),{cardImageUrl:'data:image/jpeg;base64,AAAA'}))
+  await assertSucceeds(updateDoc(ref(owner,'ambassadors/private-test'),{imageUrl:'data:image/jpeg;base64,AAAA'}))
+  await assertFails(updateDoc(ref(other(),'ambassadors/private-test'),{imageUrl:'data:image/jpeg;base64,AAAA'}))
+  await assertFails(updateDoc(ref(owner,'ambassadors/private-test'),{rank:'President'}))
+  await assertSucceeds(setDoc(ref(editor(),'ambassadorLetterTemplates/President'),{role:'President',config:{bodyText:'President letter'}}))
+  await assertFails(getDoc(ref(anon(),'ambassadorLetterTemplates/President')))
+  await assertFails(getDoc(ref(owner,'ambassadorLetterTemplates/President')))
+  await assertSucceeds(getDoc(ref(editor(),'ambassadorLetterTemplates/President')))
+  await assertSucceeds(updateDoc(ref(editor(),'ambassadors/private-test'),{status:'Inactive'}))
+  await assertFails(getDoc(ref(owner,credential)))
+})
