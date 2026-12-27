@@ -168,8 +168,9 @@ test('private ambassador credentials are readable only by active owner and admin
   const owner=db('owner-credentials','owner@example.test')
   const credential='ambassadorCredentials/private-test/documents/card'
   await env.withSecurityRulesDisabled(async ctx=>{
-    await setDoc(ref(ctx.firestore(),'ambassadors/private-test'),{name:'Owner',status:'Active',hasLogin:true,authUid:'owner-credentials',cardIssued:true,cardPrivate:true})
-    await setDoc(ref(ctx.firestore(),credential),{cardImageUrl:'data:image/jpeg;base64,AAAA'})
+    const fixtureDb=ctx.firestore()
+    await setDoc(ref(fixtureDb,'ambassadors/private-test'),{name:'Owner',status:'Active',hasLogin:true,authUid:'owner-credentials',cardIssued:true,cardPrivate:true})
+    await setDoc(ref(fixtureDb,credential),{cardImageUrl:'data:image/jpeg;base64,AAAA'})
   })
   await assertSucceeds(getDoc(ref(anon(),'ambassadors/private-test')))
   await assertFails(getDoc(ref(anon(),credential)))
