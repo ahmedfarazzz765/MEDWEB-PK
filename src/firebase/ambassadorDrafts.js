@@ -57,7 +57,7 @@ export async function recordDraftDisplayConsent(id, expectedIdentity) {
   })
 }
 
-export async function activateDraft(id, expectedAppointment, cardImageUrl) {
+export async function activateDraft(id, expectedAppointment) {
   const token = crypto.randomUUID().replace(/-/g, '')
   const draftRef = doc(drafts, id), appRef = doc(apps, id)
   const draftSnap = await getDoc(draftRef)
@@ -84,8 +84,8 @@ export async function activateDraft(id, expectedAppointment, cardImageUrl) {
       semester: app.semester, gender: app.gender.toLowerCase(), city: app.city, rank, role:rank, appointmentRole:rank,
       appointmentCategory:current.category, applicationCategory:a.data().role || '', rankMigrated:true,
       status:'Active', points:0, students:0, ranking:0,
-      ambCode:'MW-AMB-'+publicId.replace(/-/g,'').slice(-12).toUpperCase(), imageUrl:app.photoDataUrl, cardImageUrl,
-      letterIssued:true, appointmentDate:new Date().toISOString().slice(0,10), hasLogin:false,
+      ambCode:'MW-AMB-'+publicId.replace(/-/g,'').slice(-12).toUpperCase(), imageUrl:app.photoDataUrl, cardImageUrl: '', cardIssued:false,
+      letterIssued:false, appointmentDate:new Date().toISOString().slice(0,10), hasLogin:false,
       createdAt:serverTimestamp(), updatedAt:serverTimestamp(),
     }
     tx.set(ref,payload)
@@ -95,6 +95,7 @@ export async function activateDraft(id, expectedAppointment, cardImageUrl) {
     return payload
   })
   // Existing public-list rebuild mechanism is triggered by service update.
-  await ambassadorsService.update(publicId,{letterIssued:true}).catch(()=>{})
+  await ambassadorsService.update(publicId,{}).catch(()=>{})
   return {profile:{id:publicId,...profile},token}
 }
+

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { getCourseStage, validCourseDates } from '../lib/courseStage'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ExternalLink, Star, PlayCircle, Clock, ListChecks, Calendar, MapPin, Award, Banknote } from 'lucide-react'
@@ -25,6 +26,8 @@ export default function CourseDetailPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { courses: siteCourses, loading: siteDataLoading } = useSiteData()
+  const [stageNow,setStageNow] = useState(Date.now)
+  useEffect(() => { const timer=setInterval(() => setStageNow(Date.now()),30000); return () => clearInterval(timer) },[])
   const [course, setCourse] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -187,11 +190,13 @@ export default function CourseDetailPage() {
           </button>
           <div className="flex items-center gap-2 mb-4">
             {isWorkshop && <span className="inline-block text-[11px] font-bold text-white bg-amber-500 px-3 py-1 rounded-full">Workshop</span>}
+            <span className="inline-block text-[11px] font-bold text-white bg-white/20 px-3 py-1 rounded-full">{getCourseStage(course,stageNow)}</span>
             {course.type && <span className="inline-block text-[11px] font-bold text-white bg-white/20 px-3 py-1 rounded-full">{course.type}</span>}
           </div>
           <h1 className="text-white font-black text-3xl sm:text-4xl lg:text-5xl leading-tight">{course.title}</h1>
           <div className="flex items-center gap-4 mt-4 text-white/85 text-sm flex-wrap">
             {course.rating > 0 && <span className="flex items-center gap-1"><Star size={14} className="fill-white" /> {course.rating}</span>}
+            {validCourseDates(course.courseStartDate,course.courseEndDate) && <span className="flex items-center gap-1"><Calendar size={14} /> {course.courseStartDate} – {course.courseEndDate} (PKT)</span>}
             {course.courseDuration && <span className="flex items-center gap-1"><Clock size={14} /> {course.courseDuration}</span>}
           </div>
           {tags.length > 0 && (
@@ -352,3 +357,4 @@ export default function CourseDetailPage() {
     </div>
   )
 }
+

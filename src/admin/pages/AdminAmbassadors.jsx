@@ -17,6 +17,7 @@ import { useConfirm } from '../components/ConfirmDialog'
 import { ambassadorsService, settingsService, formsService, studentsDbService, ambassadorInvitesService, ambassadorRanksService, webinarsService } from '../../firebase/services'
 import { computeAmbassadorRank, DEFAULT_RANK_THRESHOLDS } from '../../lib/ambassadorRank'
 import { APPOINTMENT_CATEGORIES, APPOINTMENT_ROLES, LEGACY_ROLES, categoryForRole, rolesForCategory, validAppointment, displayAppointmentRole } from '../../lib/ambassadorAppointments'
+import { isCardIssued, isLetterIssued } from '../../lib/ambassadorDocuments'
 import { makeAmbassadorCard } from '../../lib/ambassadorCard'
 import {
   sendAmbassadorWelcomeEmail, sendAmbassadorPointsUpdateEmail,
@@ -90,7 +91,7 @@ function StarPicker({ value, onChange }) {
   )
 }
 
-function makeColumns(openEdit, handleDelete, rankThresholds, onIssueLogin, issuingLogin, onViewReferrals, canWrite) {
+function makeColumns(openEdit, handleDelete, rankThresholds, onIssueLogin, issuingLogin, onViewReferrals, canWrite, onDocument, documentBusy) {
   return [
     { key: 'imageUrl',   label: '',           render: (v, row) => v ? <CoverImage src={v} alt={row.name || ''} bias="center 25%" className="w-8 h-8 rounded-full" /> : <div className="w-8 h-8 rounded-full bg-blue-50" /> },
     { key: 'name',       label: 'Name',        render: v => <span className="font-semibold text-[#1a1a1a]">{v}</span> },
@@ -114,6 +115,10 @@ function makeColumns(openEdit, handleDelete, rankThresholds, onIssueLogin, issui
       : row.inviteSentAt
       ? <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-600">Invite Sent</span>
       : <span className="text-xs text-gray-300 italic">Not set up</span> },
+    { key: 'documents', label: 'Documents', render: (_, row) => <div className="flex flex-col gap-1 min-w-[115px]">{['card','letter'].map(kind => {
+      const issued = kind === 'card' ? isCardIssued(row) : isLetterIssued(row)
+      return canWrite ? <button key={kind} disabled={!!documentBusy || (!issued && row.status !== 'Active')} onClick={() => onDocument(row,kind)} className={`rounded-md border px-2 py-1 text-xs font-semibold disabled:opacity-50 ${issued ? 'border-green-200 text-green-700 bg-green-50' : 'border-blue-200 text-blue-700 bg-white'}`} title={issued ? 'Revoke access' : 'Issue document'}>{documentBusy === row.id+kind ? 'Saving…' : issued ? '✓ '+kind+' issued · revoke' : 'Issue '+kind}</button> : <span key={kind} className="text-xs">{kind}: {issued ? 'Issued' : 'Pending'}</span>
+    })}</div> },
     { key: 'id',         label: 'Actions',     render: (v, row) => (
       <div className="flex items-center gap-1">
         <ActionButtons onEdit={() => openEdit(row)} onDelete={() => handleDelete(v)} />
@@ -183,6 +188,24 @@ export default function AdminAmbassadors() {
     saveRankThresholds({ ...rankThresholds, [gender]: { ...(rankThresholds[gender] || {}), [tier]: val } })
   }
 
+  const [documentBusy, setDocumentBusy] = useState('')
+  const handleDocument = async (row, kind) => {
+    if (!canWrite || documentBusy) return
+    const issued = kind === 'card' ? isCardIssued(row) : isLetterIssued(row)
+    if (!issued && row.status !== 'Active') return
+    if (!await confirmDialog((issued ? 'Revoke ' : 'Issue ') + kind + ' for ' + row.name + '?')) return
+    setDocumentBusy(row.id + kind)
+    try {
+      if (kind === 'card') {
+        const code = row.ambCode || 'MW-AMB-' + row.id.replace(/-/g,'').slice(-12).toUpperCase()
+        const img = issued ? '' : await makeAmbassadorCard({fullName:row.name, universityName:row.university, photoDataUrl:row.imageUrl}, displayAppointmentRole(row), row.id, code)
+        await ambassadorsService.update(row.id, {ambCode:code, cardIssued:!issued, cardImageUrl:img, cardIssuedAt:issued ? null : new Date().toISOString()})
+      } else {
+        if (!issued && !(await settingsService.get())?.ambassadorLetter?.templateUrl) throw new Error('Configure the ambassador letterhead first.')
+        await ambassadorsService.update(row.id, {letterIssued:!issued, letterIssuedAt:issued ? null : new Date().toISOString()})
+      }
+    } catch(e) { toast.error(e.message) } finally { setDocumentBusy('') }
+  }
   const handleIssueLogin = async row => {
     if (!row.email) { toast.error('This ambassador needs an email on file before a login can be issued.'); return }
     setIssuingLogin(row.id)
@@ -259,7 +282,7 @@ export default function AdminAmbassadors() {
         facebook: row.socialLinks?.facebook || '', whatsapp: row.socialLinks?.whatsapp || '',
       },
       ranking: row.ranking || 0,
-      cardImageUrl: row.cardImageUrl || '',
+      cardImageUrl: isCardIssued(row) ? row.cardImageUrl : '',
     })
     setEditId(row.id); setEditOriginal(row); setModal('edit')
   }
@@ -283,10 +306,11 @@ export default function AdminAmbassadors() {
       // of how the admin typed it here.
       const payload = { ...form, email: form.email ? form.email.trim().toLowerCase() : form.email }
       if (validAppointment(form.appointmentCategory,form.rank)) Object.assign(payload,{ appointmentRole:form.rank,role:form.rank,rankMigrated:true })
-      if (modal==='edit' && form.cardImageUrl?.startsWith('data:image/jpeg') && (form.name!==editOriginal?.name || form.university!==editOriginal?.university || form.rank!==(editOriginal?.appointmentRole || editOriginal?.rank) || form.imageUrl!==editOriginal?.imageUrl)) {
+      if (modal==='edit' && isCardIssued(editOriginal) && form.cardImageUrl?.startsWith('data:image/jpeg') && (form.name!==editOriginal?.name || form.university!==editOriginal?.university || form.rank!==(editOriginal?.appointmentRole || editOriginal?.rank) || form.imageUrl!==editOriginal?.imageUrl)) {
         payload.cardImageUrl=await makeAmbassadorCard({fullName:form.name,universityName:form.university,photoDataUrl:form.imageUrl},form.rank,editId,form.ambCode)
       }
       if (modal === 'add') {
+        Object.assign(payload, {cardIssued:false, letterIssued:false, cardImageUrl:''})
         await ambassadorsService.add(payload)
         if (payload.email) {
           sendAmbassadorWelcomeEmail({
@@ -299,6 +323,7 @@ export default function AdminAmbassadors() {
           }).catch(() => {})
         }
       } else {
+        if (!isCardIssued(editOriginal)) delete payload.cardImageUrl
         await ambassadorsService.update(editId, payload)
         if (payload.email) {
           const becameInactive = payload.status === 'Inactive' && editOriginal?.status !== 'Inactive'
@@ -328,7 +353,7 @@ export default function AdminAmbassadors() {
     } catch (e) { toast.error('Error: ' + e.message) }
   }
 
-  const columns  = makeColumns(openEdit, handleDelete, rankThresholds, handleIssueLogin, issuingLogin, openReferrals, canWrite)
+  const columns  = makeColumns(openEdit, handleDelete, rankThresholds, handleIssueLogin, issuingLogin, openReferrals, canWrite, handleDocument, documentBusy)
   const active   = data.filter(a => a.status === 'Active').length
   const cities   = [...new Set(data.map(a => a.city))].length
   const referred = data.reduce((acc, a) => acc + (a.students || 0), 0)
@@ -471,7 +496,7 @@ export default function AdminAmbassadors() {
         <Modal title={modal === 'add' ? 'Add Ambassador' : 'Edit Ambassador'} onClose={closeModal} wide>
           <div className="space-y-4">
             <ImageUpload value={form.imageUrl} onChange={setImg} folder="medweb/ambassadors" label="Profile Photo" />
-            <ImageUpload value={form.cardImageUrl} onChange={setCardImg} folder="medweb/ambassadors/cards" label="Ambassador Card Image (designed externally, e.g. in Canva — upload the finished card here)" />
+            {modal === 'edit' && isCardIssued(editOriginal) ? <ImageUpload value={form.cardImageUrl} onChange={setCardImg} folder="medweb/ambassadors/cards" label="Replace issued card image" /> : <p className="text-xs text-gray-500">Card and letter are issued separately from the Documents column after approval.</p>}
             <div className="grid grid-cols-2 gap-4">
               <FormField label="Full Name">
                 <input className={inputCls} value={form.name} onChange={set('name')} placeholder="Ali Khan" />
@@ -618,3 +643,4 @@ export default function AdminAmbassadors() {
     </div>
   )
 }
+

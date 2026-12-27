@@ -115,6 +115,7 @@ async function compositeLetterCanvas({ ambassador, letterCfg }) {
 }
 
 export async function downloadAmbassadorLetter(ambassador, letterCfg) {
+  if (ambassador?.letterIssued !== true) throw new Error('The admin has not issued this appointment letter.')
   if (!letterCfg?.templateUrl) throw new Error('No letterhead template configured yet — ask an admin to upload one.')
 
   const canvas = await compositeLetterCanvas({ ambassador, letterCfg })
@@ -128,3 +129,4 @@ export async function downloadAmbassadorLetter(ambassador, letterCfg) {
   pdf.addImage(dataUrl, 'PNG', 0, 0, canvas.width, canvas.height)
   pdf.save(`MEDWEB-Ambassador-Letter-${(ambassador.name || 'ambassador').replace(/\s+/g, '-')}.pdf`)
 }
+

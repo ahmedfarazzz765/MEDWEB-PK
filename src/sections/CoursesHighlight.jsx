@@ -130,7 +130,9 @@ function CompletedCarousel({ courses, slots }) {
 export default function CoursesHighlight() {
   const { courses: rawCourses, loading: coursesLoading } = useSiteData()
   const h = useSiteSettings(HEADING_DEFAULTS)
-  const { spotlight, completed } = partitionHomepageCourses(rawCourses || [])
+  const [stageNow, setStageNow] = useState(Date.now)
+  useEffect(() => { const timer = setInterval(() => setStageNow(Date.now()), 30000); return () => clearInterval(timer) }, [])
+  const { spotlight, completed } = partitionHomepageCourses(rawCourses || [], stageNow)
   const count = spotlight.length + completed.length
   const hasArchive = completed.length > 0
   const sideBySide = hasArchive && spotlight.length > 0 && spotlight.length < 3
@@ -158,7 +160,7 @@ export default function CoursesHighlight() {
               {spotlight.map((course, index) => (
                 <div key={course.id || course.slug} className="course-spotlight-frame relative rounded-[19px]">
                   <div className="relative z-10 h-full rounded-2xl">
-                    <CourseCard c={course} i={index} stage={getCourseStage(course)} />
+                    <CourseCard c={course} i={index} stage={getCourseStage(course, stageNow)} />
                   </div>
                 </div>
               ))}
@@ -172,3 +174,4 @@ export default function CoursesHighlight() {
     </section>
   )
 }
+

@@ -1,28 +1,38 @@
 import logo from '../assets/medweb.webp'
-const loadImage = src => new Promise((resolve, reject) => { const im = new Image(); if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; im.onload = () => resolve(im); im.onerror = reject; im.src = src })
+const loadImage = src => new Promise((resolve,reject) => { const im = new Image(); if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; im.onload = () => resolve(im); im.onerror = reject; im.src = src })
+function fit(c,text,x,y,max,size,color,weight='normal') {
+  c.fillStyle=color; c.font=weight+' '+size+'px Arial'
+  while(c.measureText(text).width>max && size>15) c.font=weight+' '+(--size)+'px Arial'
+  c.fillText(text,x,y,max)
+}
 export async function makeAmbassadorCard(app, rank, id, existingCode) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 800; canvas.height = 480
-  const c = canvas.getContext('2d')
-  c.fillStyle = '#0A1B3D'; c.fillRect(0, 0, 800, 480)
-  c.fillStyle = '#64AC37'; c.fillRect(0, 0, 800, 12)
-  c.fillStyle = '#fff'; c.fillRect(25, 27, 750, 425)
-  const brand = await loadImage(logo)
-  c.drawImage(brand, 42, 40, 120, 120)
-  c.fillStyle = '#0A1B3D'; c.font = 'bold 32px Arial'; c.fillText('MEDWEB', 180, 85)
-  c.font = '18px Arial'; c.fillText('Connecting Medical Minds', 180, 113)
-  c.font = 'bold 24px Arial'; c.fillText('AMBASSADOR ID CARD', 180, 150)
-  if (app.photoDataUrl) {
-    const im = await loadImage(app.photoDataUrl)
-    c.save(); c.beginPath(); c.rect(45, 182, 150, 175); c.clip()
-    const scale = Math.max(150 / im.width, 175 / im.height)
-    c.drawImage(im, 45 + (150 - im.width * scale) / 2, 182 + (175 - im.height * scale) / 2, im.width * scale, im.height * scale); c.restore()
+  const canvas=document.createElement('canvas'); canvas.width=1000; canvas.height=600
+  const c=canvas.getContext('2d')
+  c.fillStyle='#f7fafc'; c.fillRect(0,0,1000,600)
+  const gradient=c.createLinearGradient(0,0,1000,0); gradient.addColorStop(0,'#0A1B3D');gradient.addColorStop(1,'#1655a0')
+  c.fillStyle=gradient;c.fillRect(0,0,1000,160)
+  c.fillStyle='#64AC37'; c.beginPath(); c.moveTo(810,0);c.lineTo(1000,0);c.lineTo(1000,160);c.lineTo(920,160);c.closePath();c.fill()
+  c.fillStyle='#fff';c.beginPath();c.roundRect(36,24,112,112,16);c.fill()
+  const brand=await loadImage(logo);const bscale=Math.min(100/brand.width,100/brand.height);c.drawImage(brand,92-brand.width*bscale/2,80-brand.height*bscale/2,brand.width*bscale,brand.height*bscale)
+  fit(c,'MEDWEB',170,76,550,44,'#fff','bold')
+  fit(c,'Connecting Medical Minds',172,111,550,22,'#dbe9ff')
+  c.fillStyle='#64AC37';c.fillRect(0,160,1000,7)
+  c.fillStyle='#e8eff7';c.beginPath();c.roundRect(44,197,228,300,14);c.fill()
+  if(app.photoDataUrl) {
+    const im=await loadImage(app.photoDataUrl)
+    c.save();c.beginPath();c.roundRect(44,197,228,300,14);c.clip()
+    const scale=Math.max(228/im.width,300/im.height)
+    c.drawImage(im,44+(228-im.width*scale)/2,197+(300-im.height*scale)*.25,im.width*scale,im.height*scale);c.restore()
   }
-  c.fillStyle = '#0A1B3D'; c.font = 'bold 29px Arial'; c.fillText(app.fullName || '', 215, 221, 525)
-  c.fillStyle = '#3d7724'; c.font = 'bold 22px Arial'; c.fillText(rank, 215, 258, 525)
-  c.fillStyle = '#45556b'; c.font = '19px Arial'; c.fillText(app.universityName || app.universityOther || '', 215, 294, 525)
-  c.fillText(existingCode || 'MW-AMB-' + id.replace(/-/g, '').slice(-12).toUpperCase(), 215, 332)
-  c.fillStyle = '#0A1B3D'; c.fillRect(25, 385, 750, 67); c.fillStyle = '#fff'; c.font = '18px Arial'
-  c.fillText('medwebpk.com  •  Official Ambassador Programme', 48, 425)
-  return canvas.toDataURL('image/jpeg', 0.8)
+  fit(c,'AMBASSADOR IDENTIFICATION',310,225,640,21,'#397B35','bold')
+  fit(c,app.fullName||'',310,282,640,43,'#0A1B3D','bold')
+  fit(c,rank||'',310,327,640,28,'#1655a0','bold')
+  fit(c,'UNIVERSITY',310,377,640,15,'#64748b','bold')
+  fit(c,app.universityName||app.universityOther||'',310,409,640,25,'#0A1B3D')
+  fit(c,'AMBASSADOR ID',310,453,640,15,'#64748b','bold')
+  fit(c,existingCode||'MW-AMB-'+id.replace(/-/g,'').slice(-12).toUpperCase(),310,485,640,25,'#0A1B3D','bold')
+  c.fillStyle='#0A1B3D';c.fillRect(0,530,1000,70)
+  fit(c,'Official Ambassador Programme',44,573,600,22,'#fff','bold')
+  fit(c,'medwebpk.com',770,573,190,20,'#b7e397','bold')
+  return canvas.toDataURL('image/jpeg',0.82)
 }
