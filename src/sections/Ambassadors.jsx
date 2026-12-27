@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { ArrowRight, Trophy, Users, Star } from 'lucide-react'
 import { displayAppointmentRole } from '../lib/ambassadorAppointments'
 import { useSiteData } from '../hooks/useSiteData'
+import { ambassadorsService } from '../firebase/services'
 import SectionHeading from '../components/SectionHeading'
 import InfiniteMarquee from '../components/InfiniteMarquee'
 import CardRowSkeleton from '../components/CardRowSkeleton'
@@ -38,15 +39,18 @@ function StarRating({ count }) {
 export function AmbassadorCard({ a }) {
   const navigate = useNavigate()
   const [imgError, setImgError] = useState(false)
-  const showImage = a.imageUrl && !imgError
+  const [photo,setPhoto]=useState(a.imageUrl||'')
+  useEffect(()=>{setPhoto(a.imageUrl||'');return ambassadorsService.listenOne(a.id,p=>{if(p)setPhoto(p.imageUrl||'')},()=>{})},[a.id,a.imageUrl])
+  useEffect(()=>setImgError(false),[photo])
+  const showImage = photo && !imgError
   const stars = a.ranking || pointsToStars(a.points)
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg transition-all duration-300 p-6 pb-6 flex flex-col items-center text-center h-full relative overflow-hidden">
-      <div aria-hidden="true" className="absolute top-0 inset-x-0 h-20 bg-gradient-to-br from-[#0A1B3D] via-[#1655c3] to-[#64ac37]" />
+    <div className="bg-white rounded-2xl border border-[#1655c3]/20 shadow-sm hover:shadow-lg transition-all duration-300 p-5 pb-5 flex flex-col items-center text-center h-full relative overflow-hidden">
+      <div aria-hidden="true" className="absolute top-0 inset-x-0 h-24" style={{background:"linear-gradient(125deg,#0A1B3D 0%,#0A1B3D 42%,#1655c3 42%,#1655c3 72%,#fff 72%,#fff 74%,#64ac37 74%)"}} />
       <div className="relative">
       {showImage
-        ? <CoverImage src={a.imageUrl} bias="center 25%" className="w-24 h-24 rounded-2xl ring-4 ring-white shadow-md" alt={a.name} onError={() => setImgError(true)} />
-        : <div className="w-24 h-24 rounded-2xl bg-[#1655c3] flex items-center justify-center text-white font-bold text-2xl ring-4 ring-white shadow-md">{a.name?.charAt(0)}</div>
+        ? <CoverImage src={photo} bias="center 25%" className="w-24 h-24 rounded-full ring-4 ring-white shadow-md border-2 border-[#1655c3]" alt={a.name} onError={() => setImgError(true)} />
+        : <div className="w-24 h-24 rounded-full bg-[#1655c3] flex items-center justify-center text-white font-bold text-2xl ring-4 ring-white shadow-md border-2 border-[#1655c3]">{a.name?.charAt(0)}</div>
       }
       </div>
       <h3 className="mt-4 text-base font-bold text-[#0A1B3D]">{a.name}</h3>
@@ -146,7 +150,7 @@ export default function Ambassadors() {
               ))}
             </div>
 
-            <InfiniteMarquee
+            {ambassadors.length<=3 ? <div className="flex flex-wrap justify-center gap-5">{ambassadors.map(a=><div className="w-full max-w-[280px]" key={a.id}><AmbassadorCard a={a}/></div>)}</div> : <InfiniteMarquee
               items={ambassadors}
               pauseOnHover
               showNav
@@ -154,7 +158,7 @@ export default function Ambassadors() {
               itemClassName="w-[min(85vw,320px)] sm:w-[280px]"
               keyFn={(a, i) => a.id || i}
               renderItem={a => <AmbassadorCard a={a} />}
-            />
+            />}
           </>
         )}
 

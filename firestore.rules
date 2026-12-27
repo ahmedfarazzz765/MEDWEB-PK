@@ -43,8 +43,16 @@ service cloud.firestore {
     }
     match /ambassadors/{id} {
       allow read: if true;
-      allow create, delete: if canWrite();
-      allow update: if canWrite()
+      allow create: if canWrite() && request.resource.data.get('cardImageUrl', '') == '';
+      allow delete: if canWrite();
+      allow update: if (canWrite() && (request.resource.data.get('cardImageUrl','') == '' || request.resource.data.get('cardImageUrl','') == resource.data.get('cardImageUrl','')))
+        || (
+          isSignedIn() && resource.data.get('authUid','') == request.auth.uid
+          && resource.data.status == 'Active' && resource.data.get('hasLogin',false) == true
+          && onlyFieldsChanged(['imageUrl','updatedAt'])
+          && request.resource.data.imageUrl is string && request.resource.data.imageUrl.size() <= 240000
+          && request.resource.data.imageUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')
+        )
         || (
           isSignedIn() &&
           onlyFieldsChanged(['authUid', 'hasLogin', 'referralCode', 'inviteToken', 'updatedAt']) &&
@@ -57,6 +65,20 @@ service cloud.firestore {
           getAfter(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.claimed == true &&
           getAfter(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.claimedBy == request.auth.uid
         );
+    }
+    // Issued assets and exact issuance snapshots are never readable from a public profile.
+    match /ambassadorCredentials/{id}/documents/{kind} {
+      allow get: if isAdmin() || (isSignedIn()
+        && exists(/databases/$(database)/documents/ambassadors/$(id))
+        && get(/databases/$(database)/documents/ambassadors/$(id)).data.get('authUid','') == request.auth.uid
+        && get(/databases/$(database)/documents/ambassadors/$(id)).data.status == 'Active'
+        && get(/databases/$(database)/documents/ambassadors/$(id)).data.get('hasLogin',false) == true);
+      allow list: if isAdmin();
+      allow create, update, delete: if canWrite() && kind in ['card','letter'];
+    }
+    match /ambassadorLetterTemplates/{role} {
+      allow read: if isAdmin();
+      allow write: if canWrite();
     }
     match /ambassadorInvites/{id} {
       // A claimed invite may contain a private email and its token can be known.

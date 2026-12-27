@@ -3,7 +3,8 @@ import ImageUpload from './ImageUpload'
 import FormField from './FormField'
 import LetterBodyRichEditor from './LetterBodyRichEditor'
 import LetterPositionEditor, { DEFAULT_BODY_POS, DEFAULT_DATE_POS } from './LetterPositionEditor'
-import { settingsService } from '../../firebase/services'
+import { APPOINTMENT_ROLES } from '../../lib/ambassadorAppointments'
+import { getRoleLetterTemplate, saveRoleLetterTemplate, getSharedLetterTemplate, saveSharedLetterTemplate } from '../../firebase/ambassadorCredentialStore'
 import { useToast } from './Toast'
 
 const DEFAULT_BODY_TEXT =
@@ -67,33 +68,43 @@ const emptyCfg = () => ({
 // Letter — one shared letterhead template + boilerplate text + text
 // positions, reused by src/lib/ambassadorLetterGenerator.js for every
 // ambassador's download.
-export default function AmbassadorLetterSettings() {
+export default function AmbassadorLetterSettings({ roles = [] }) {
   const toast = useToast()
-  const [cfg, setCfg] = useState(emptyCfg())
-  const [saved, setSaved] = useState(false)
-  const [loaded, setLoaded] = useState(false)
+  const [cfg,setCfg] = useState(emptyCfg())
+  const [base,setBase] = useState(emptyCfg())
+  const [role,setRole] = useState('')
+  const [saved,setSaved] = useState(false)
+  const [loaded,setLoaded] = useState(false)
+  const [busy,setBusy] = useState(false)
+  const [exists,setExists] = useState(false)
 
   useEffect(() => {
-    settingsService.get().then(s => {
-      if (s?.ambassadorLetter) {
-        const { cfg: migrated, wasLegacy } = migrateLegacyConfig({ ...emptyCfg(), ...s.ambassadorLetter })
-        setCfg(migrated)
-        // Persist immediately (not on next edit) so a real ambassador
-        // downloading a letter right now doesn't hit the pre-migration
-        // config just because no admin has touched this page yet.
-        if (wasLegacy) settingsService.update({ ambassadorLetter: migrated }).catch(() => {})
-      }
-      setLoaded(true)
-    }).catch(() => setLoaded(true))
-  }, [])
-
-  const save = async next => {
-    setCfg(next)
-    try {
-      await settingsService.update({ ambassadorLetter: next })
-      setSaved(true)
-      setTimeout(() => setSaved(false), 1500)
-    } catch (e) { toast.error(e.message) }
+    getSharedLetterTemplate().then(s=>{
+      const cfg=migrateLegacyConfig({...emptyCfg(),...(s||{})}).cfg
+      setBase(cfg);setCfg(cfg);setLoaded(true)
+    }).catch(e=>{toast.error(e.message);setLoaded(true)})
+  },[])
+  useEffect(()=>{
+    if(!loaded)return
+    let cancelled=false
+    setSaved(false);setBusy(true)
+    if(!role){setCfg(base);setExists(true);setBusy(false);return}
+    getRoleLetterTemplate(role).then(template=>{
+      if(cancelled)return
+      setExists(!!template)
+      setCfg(template?migrateLegacyConfig({...emptyCfg(),...template}).cfg:{...base})
+    }).catch(e=>{if(!cancelled)toast.error(e.message)}).finally(()=>{if(!cancelled)setBusy(false)})
+    return ()=>{cancelled=true}
+  },[role,loaded])
+  const save = async () => {
+    if(busy)return
+    if(!cfg.templateUrl||!cfg.bodyText?.trim()){toast.error('Upload the letterhead and enter the letter body.');return}
+    setBusy(true)
+    try{
+      if(role)await saveRoleLetterTemplate(role,cfg)
+      else{await saveSharedLetterTemplate(cfg);setBase(cfg)}
+      setSaved(true);setExists(true)
+    }catch(e){toast.error(e.message)}finally{setBusy(false)}
   }
 
   if (!loaded) return null
@@ -105,9 +116,17 @@ export default function AmbassadorLetterSettings() {
         {saved && <span className="text-xs font-bold text-green-600">Saved ✓</span>}
       </div>
       <p className="text-xs text-gray-500 mb-3">
-        One shared letterhead + full letter body, used to generate every ambassador's downloadable letter. Write the whole letter yourself below — every ambassador's real data is substituted in for the placeholders when their letter is generated.
+        Select a designation, customize its full letter and save. The original shared letterhead is the starting point. Each issued letter retains the exact template and ambassador details from issuance.
       </p>
 
+      <div className="flex flex-wrap items-end gap-3 mb-4">
+        <label className="flex-1 min-w-[200px] text-xs font-semibold">Designation
+          <select value={role} disabled={busy} onChange={e=>setRole(e.target.value)} className="block w-full mt-1 border border-gray-200 rounded-lg p-2"><option value="">Shared letterhead / starting template</option>{[...new Set([...APPOINTMENT_ROLES,...roles,"General Manager"])].map(r=><option key={r}>{r}</option>)}</select>
+        </label>
+        <button type="button" onClick={save} disabled={busy} className="bg-[#1655c3] text-white rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50">Save {role||'shared'} template</button>
+      </div>
+      {role&&!exists&&!busy&&<p className="mb-3 text-xs text-amber-700">New designation template. Edit the inherited text and save before issuing a letter for this role.</p>}
+      {busy?<p className="text-sm text-gray-500">Loading or saving template…</p>:<>
       <div className="flex flex-wrap gap-1.5 mb-4">
         {LETTER_PLACEHOLDERS.map(p => (
           <span key={p.token} className="text-[11px] bg-gray-50 border border-gray-200 rounded-lg px-2 py-1" title={p.label}>
@@ -116,14 +135,15 @@ export default function AmbassadorLetterSettings() {
         ))}
       </div>
 
-      <ImageUpload label="Letterhead Template" folder="medweb/ambassadors/letterhead" value={cfg.templateUrl} onChange={v => save({ ...cfg, templateUrl: v })} />
+      <ImageUpload label="Letterhead Template" folder="medweb/ambassadors/letterhead" value={cfg.templateUrl} onChange={v => setCfg(p=>({...p,templateUrl:v}))} />
 
       <div className="mt-4">
         <FormField label="Letter Body (write the full letter — use the placeholders above wherever you want an ambassador's data inserted)">
           <LetterBodyRichEditor
+            key={role || 'shared'}
             value={cfg.bodyText}
             onChange={html => setCfg(p => ({ ...p, bodyText: html }))}
-            onBlur={html => save({ ...cfg, bodyText: html })}
+            onBlur={html => setCfg(p=>({...p,bodyText:html}))}
           />
         </FormField>
       </div>
@@ -136,10 +156,11 @@ export default function AmbassadorLetterSettings() {
             imageUrl={cfg.templateUrl}
             bodyPos={cfg.bodyPos}
             datePos={cfg.datePos}
-            onChange={({ bodyPos, datePos }) => save({ ...cfg, bodyPos, datePos })}
+            onChange={({ bodyPos, datePos }) => setCfg(p=>({...p,bodyPos,datePos}))}
           />
         </div>
       )}
+      </>}
     </div>
   )
 }

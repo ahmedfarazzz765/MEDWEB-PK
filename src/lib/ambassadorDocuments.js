@@ -1,5 +1,5 @@
 // Explicit false always wins. Preserve legacy cards that were already published.
-export const isCardIssued = profile => Boolean(profile?.cardImageUrl && profile.cardIssued !== false)
+export const isCardIssued = profile => Boolean((profile?.cardImageUrl || profile?.cardPrivate === true) && profile.cardIssued !== false)
 export const isLetterIssued = profile => profile?.letterIssued === true
 
 // New credentials are a separate admin decision after account activation.

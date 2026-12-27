@@ -17,6 +17,7 @@ export default function useAmbassador() {
       const ticket = ++generation
       stopProfile()
       if (!user) { setAmbassador(null); return }
+      setAmbassador(undefined)
       const a = await ambassadorsService.getByAuthUid(user.uid).catch(() => null)
       if (ticket !== generation) return
       if (!a) { setAmbassador(null); return }
