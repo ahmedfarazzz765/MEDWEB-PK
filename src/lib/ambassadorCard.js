@@ -17,6 +17,7 @@ export async function makeAmbassadorCard(app, rank, id, existingCode) {
   fit(c,'MEDWEB',170,76,550,44,'#fff','bold')
   fit(c,'Connecting Medical Minds',172,111,550,22,'#dbe9ff')
   c.fillStyle='#64AC37';c.fillRect(0,160,1000,7)
+  c.fillStyle='#c9a94e';c.fillRect(290,197,3,300)
   c.fillStyle='#e8eff7';c.beginPath();c.roundRect(44,197,228,300,14);c.fill()
   if(app.photoDataUrl) {
     const im=await loadImage(app.photoDataUrl)
@@ -26,13 +27,16 @@ export async function makeAmbassadorCard(app, rank, id, existingCode) {
   }
   fit(c,'AMBASSADOR IDENTIFICATION',310,225,640,21,'#397B35','bold')
   fit(c,app.fullName||'',310,282,640,43,'#0A1B3D','bold')
-  fit(c,rank||'',310,327,640,28,'#1655a0','bold')
+  c.fillStyle='#397B26'; c.beginPath();c.roundRect(310,298,Math.min(640, Math.max(140,(rank||'').length*16+30)),42,10);c.fill()
+  fit(c,rank||'',324,328,Math.min(612,Math.max(112,(rank||'').length*16+2)),27,'#fff','bold')
   fit(c,'UNIVERSITY',310,377,640,15,'#64748b','bold')
   fit(c,app.universityName||app.universityOther||'',310,409,640,25,'#0A1B3D')
   fit(c,'AMBASSADOR ID',310,453,640,15,'#64748b','bold')
   fit(c,existingCode||'MW-AMB-'+id.replace(/-/g,'').slice(-12).toUpperCase(),310,485,640,25,'#0A1B3D','bold')
   c.fillStyle='#0A1B3D';c.fillRect(0,530,1000,70)
+  c.fillStyle='#64AC37';c.beginPath();c.moveTo(955,530);c.lineTo(1000,530);c.lineTo(1000,600);c.lineTo(900,600);c.closePath();c.fill()
   fit(c,'Official Ambassador Programme',44,573,600,22,'#fff','bold')
-  fit(c,'medwebpk.com',770,573,190,20,'#b7e397','bold')
+  fit(c,'medwebpk.com',740,573,150,20,'#b7e397','bold')
   return canvas.toDataURL('image/jpeg',0.82)
 }
+
