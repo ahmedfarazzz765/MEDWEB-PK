@@ -3,6 +3,7 @@ import { listDrafts, syncAmbassadorDrafts, activateDraft, saveDraftAppointment, 
 import { APPOINTMENT_CATEGORIES, categoryTitle, effectiveDraft, normalizeDraftAppointment, rolesForCategory, validAppointment, draftHasConsent, identityFingerprint, appointmentFingerprint } from '../../lib/ambassadorAppointments'
 import { resizeImageToDataUrl } from '../../lib/imageResize'
 import { sendAmbassadorLoginInviteEmail } from '../../firebase/email'
+import { ambassadorsService } from '../../firebase/services'
 import { useConfirm } from '../components/ConfirmDialog'
 import Modal from '../components/Modal'
 import { inputCls } from '../components/FormField'
@@ -70,7 +71,7 @@ export default function AdminAmbassadorDrafts({ canWrite }) {
       setMessage('Profile activated as '+appointment.role+'. Copy the private login invite below; card and letter are pending admin issuance.')
       const link=window.location.origin+'/ambassador/invite/'+result.token
       sendAmbassadorLoginInviteEmail({name:appointment.details.fullName,email:appointment.details.email,link})
-        .then(r=>{ if(!r?.sent)setMessage('Profile activated. Email was not sent; copy and share the private login invite manually.') })
+        .then(async r=>{ if(r?.sent) await ambassadorsService.update(result.profile.id,{inviteSentAt:new Date().toISOString()}); else setMessage('Profile activated. Email was not sent; copy and share the private login invite manually.') })
         .catch(()=>setMessage('Profile activated. Email was not sent; copy and share the private login invite manually.'))
     } catch(e) { setMessage(e.message) } finally { setBusy(false) }
   }
