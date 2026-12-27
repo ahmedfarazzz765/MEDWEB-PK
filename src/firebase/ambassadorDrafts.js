@@ -1,6 +1,7 @@
-import { collection, doc, getDocs, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore'
+import { collection, doc, getDocs, getDoc, query, where, runTransaction, serverTimestamp } from 'firebase/firestore'
 import { db } from './config'
 import { ambassadorsService } from './services'
+import { newAmbassadorIssuanceState } from '../lib/ambassadorDocuments'
 import { effectiveDraft, normalizeDraftAppointment, appointmentFingerprint, draftHasConsent, identityFingerprint } from '../lib/ambassadorAppointments' 
 const drafts = collection(db, 'ambassadorDrafts')
 const apps = collection(db, 'ambApplications')
@@ -58,7 +59,6 @@ export async function recordDraftDisplayConsent(id, expectedIdentity) {
 }
 
 export async function activateDraft(id, expectedAppointment) {
-  const token = crypto.randomUUID().replace(/-/g, '')
   const draftRef = doc(drafts, id), appRef = doc(apps, id)
   const draftSnap = await getDoc(draftRef)
   const publicId = draftSnap.data()?.profileId
@@ -84,18 +84,27 @@ export async function activateDraft(id, expectedAppointment) {
       semester: app.semester, gender: app.gender.toLowerCase(), city: app.city, rank, role:rank, appointmentRole:rank,
       appointmentCategory:current.category, applicationCategory:a.data().role || '', rankMigrated:true,
       status:'Active', points:0, students:0, ranking:0,
-      ambCode:'MW-AMB-'+publicId.replace(/-/g,'').slice(-12).toUpperCase(), imageUrl:app.photoDataUrl, cardImageUrl: '', cardIssued:false,
-      letterIssued:false, appointmentDate:new Date().toISOString().slice(0,10), hasLogin:false,
+      ambCode:'MW-AMB-'+publicId.replace(/-/g,'').slice(-12).toUpperCase(), imageUrl:app.photoDataUrl, ...newAmbassadorIssuanceState(),
+      appointmentDate:new Date().toISOString().slice(0,10),
       createdAt:serverTimestamp(), updatedAt:serverTimestamp(),
     }
     tx.set(ref,payload)
-    tx.set(doc(db,'ambassadorInvites',token),{ambassadorId:publicId,name:payload.name,email,claimed:false,createdAt:serverTimestamp()})
-    tx.update(draftRef,{status:'Active',profileId:publicId,inviteToken:token,appointedRole:rank,activatedAt:serverTimestamp()})
+    tx.update(draftRef,{status:'Active',profileId:publicId,loginEmail:app.email,appointedRole:rank,activatedAt:serverTimestamp()})
     tx.update(appRef,{status:'approved',ambassadorProfileId:publicId,updatedAt:serverTimestamp()})
     return payload
   })
   // Existing public-list rebuild mechanism is triggered by service update.
   await ambassadorsService.update(publicId,{}).catch(()=>{})
-  return {profile:{id:publicId,...profile},token}
+  return {profile:{id:publicId,...profile}}
 }
 
+
+// Admin-only lookup: do not expose an application email on the public profile.
+// The approved draft retains the address needed for a later manual invitation.
+export async function getApprovedDraftLoginEmail(profileId) {
+  const snap = await getDocs(query(drafts, where('profileId','==',profileId)))
+  const approved = snap.docs.filter(d=>d.data().status === 'Active')
+  if (approved.length > 1) throw new Error('More than one approved draft matches this profile.')
+  const record = approved[0]?.data()
+  return normal(record?.loginEmail || record?.appointment?.details?.email)
+}

@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { listDrafts, syncAmbassadorDrafts, activateDraft, saveDraftAppointment, recordDraftDisplayConsent } from '../../firebase/ambassadorDrafts'
 import { APPOINTMENT_CATEGORIES, categoryTitle, effectiveDraft, normalizeDraftAppointment, rolesForCategory, validAppointment, draftHasConsent, identityFingerprint, appointmentFingerprint } from '../../lib/ambassadorAppointments'
 import { resizeImageToDataUrl } from '../../lib/imageResize'
-import { sendAmbassadorLoginInviteEmail } from '../../firebase/email'
-import { ambassadorsService } from '../../firebase/services'
 import { useConfirm } from '../components/ConfirmDialog'
 import Modal from '../components/Modal'
 import { inputCls } from '../components/FormField'
@@ -61,18 +59,14 @@ export default function AdminAmbassadorDrafts({ canWrite }) {
     try { appointment=normalizeDraftAppointment(pick(row),{ requireRole:true }) }
     catch(e) { setMessage(e.message); return }
     if (!draftHasConsent(row,appointment)) { setMessage('Record the applicant’s public display consent for the selected name and photo first.'); return }
-    if (!await confirm('Appoint '+appointment.details.fullName+' as '+appointment.role+'? This publishes the profile, creates a private login invitation. Card and letter remain unissued until the admin issues each separately.')) return
+    if (!await confirm('Appoint '+appointment.details.fullName+' as '+appointment.role+'? This publishes only the public profile. No login invitation, card or letter will be issued or emailed.')) return
     setBusy(true)
     try {
       await saveDraftAppointment(row.id,appointment)
-      const result=await activateDraft(row.id,appointment)
+      await activateDraft(row.id,appointment)
       clear(row)
       await refresh()
-      setMessage('Profile activated as '+appointment.role+'. Copy the private login invite below; card and letter are pending admin issuance.')
-      const link=window.location.origin+'/ambassador/invite/'+result.token
-      sendAmbassadorLoginInviteEmail({name:appointment.details.fullName,email:appointment.details.email,link})
-        .then(async r=>{ if(r?.sent) await ambassadorsService.update(result.profile.id,{inviteSentAt:new Date().toISOString()}); else setMessage('Profile activated. Email was not sent; copy and share the private login invite manually.') })
-        .catch(()=>setMessage('Profile activated. Email was not sent; copy and share the private login invite manually.'))
+      setMessage('Public profile approved as '+appointment.role+'. No login invitation, card or letter issued. Open Login details in All Ambassadors when ready to issue access.')
     } catch(e) { setMessage(e.message) } finally { setBusy(false) }
   }
   async function recordConsent(row) {
@@ -128,7 +122,7 @@ export default function AdminAmbassadorDrafts({ canWrite }) {
               </div>
             </>}
             {row.status==='Draft'&&!canWrite&&<p className="text-xs">{categoryTitle(value.category)} · {value.role||'Role not assigned'}</p>}
-            {row.status==='Active'&&row.inviteToken&&canWrite&&<button className={button} onClick={async()=>{ try{await navigator.clipboard.writeText(window.location.origin+'/ambassador/invite/'+row.inviteToken);setMessage('Private invitation copied.')}catch(e){setMessage(e.message)} }}>Copy login invite</button>}
+            {row.status==='Active'&&canWrite&&<p className="text-xs text-gray-500">Manage login and document issuance separately in All Ambassadors.</p>}
           </article>
         })}
       </div>
