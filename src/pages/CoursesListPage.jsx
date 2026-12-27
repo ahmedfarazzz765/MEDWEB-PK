@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useSiteData } from '../hooks/useSiteData'
+import { getCourseStage } from '../lib/courseStage'
 import { CourseCard } from '../sections/CoursesHighlight'
 import Navbar from '../components/Navbar'
 import Footer from '../sections/Footer'
@@ -21,6 +22,8 @@ export default function CoursesListPage() {
     const visible = rawCourses.filter(r => !['Inactive', 'Draft', 'Hidden', 'Archived'].includes(r.status))
     return visible.length > 0 ? visible : rawCourses
   })()
+  const [stageNow,setStageNow] = useState(Date.now)
+  useEffect(() => { const timer=setInterval(() => setStageNow(Date.now()),30000); return () => clearInterval(timer) },[])
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
   return (
@@ -42,7 +45,7 @@ export default function CoursesListPage() {
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {courses.slice(0, visibleCount).map((c, i) => (
-                <CourseCard key={c.id || i} c={c} i={i} />
+                <CourseCard key={c.id || i} c={c} i={i} stage={getCourseStage(c,stageNow)} />
               ))}
             </div>
             {visibleCount < courses.length && (
@@ -60,3 +63,4 @@ export default function CoursesListPage() {
     </div>
   )
 }
+

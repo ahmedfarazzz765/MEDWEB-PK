@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listDrafts, syncAmbassadorDrafts, activateDraft, saveDraftAppointment, recordDraftDisplayConsent } from '../../firebase/ambassadorDrafts'
 import { APPOINTMENT_CATEGORIES, categoryTitle, effectiveDraft, normalizeDraftAppointment, rolesForCategory, validAppointment, draftHasConsent, identityFingerprint, appointmentFingerprint } from '../../lib/ambassadorAppointments'
-import { makeAmbassadorCard } from '../../lib/ambassadorCard'
 import { resizeImageToDataUrl } from '../../lib/imageResize'
-import { downloadAmbassadorLetter } from '../../lib/ambassadorLetterGenerator'
-import { settingsService } from '../../firebase/services'
 import { sendAmbassadorLoginInviteEmail } from '../../firebase/email'
 import { useConfirm } from '../components/ConfirmDialog'
 import Modal from '../components/Modal'
@@ -63,23 +60,18 @@ export default function AdminAmbassadorDrafts({ canWrite }) {
     try { appointment=normalizeDraftAppointment(pick(row),{ requireRole:true }) }
     catch(e) { setMessage(e.message); return }
     if (!draftHasConsent(row,appointment)) { setMessage('Record the applicant’s public display consent for the selected name and photo first.'); return }
-    if (!await confirm('Appoint '+appointment.details.fullName+' as '+appointment.role+'? This publishes the profile, creates the card and letter, and creates a private login invitation.')) return
+    if (!await confirm('Appoint '+appointment.details.fullName+' as '+appointment.role+'? This publishes the profile, creates a private login invitation. Card and letter remain unissued until the admin issues each separately.')) return
     setBusy(true)
     try {
-      const cfg=await settingsService.get()
-      if(!cfg?.ambassadorLetter?.templateUrl) throw new Error('Configure the ambassador letterhead first.')
       await saveDraftAppointment(row.id,appointment)
-      const card=await makeAmbassadorCard(appointment.details,appointment.role,row.profileId)
-      const result=await activateDraft(row.id,appointment,card)
+      const result=await activateDraft(row.id,appointment)
       clear(row)
       await refresh()
-      setMessage('Profile activated as '+appointment.role+'. Copy the private login invite below; letter is available to download.')
+      setMessage('Profile activated as '+appointment.role+'. Copy the private login invite below; card and letter are pending admin issuance.')
       const link=window.location.origin+'/ambassador/invite/'+result.token
       sendAmbassadorLoginInviteEmail({name:appointment.details.fullName,email:appointment.details.email,link})
         .then(r=>{ if(!r?.sent)setMessage('Profile activated. Email was not sent; copy and share the private login invite manually.') })
         .catch(()=>setMessage('Profile activated. Email was not sent; copy and share the private login invite manually.'))
-      try { await downloadAmbassadorLetter(result.profile,cfg?.ambassadorLetter) }
-      catch(e) { setMessage('Profile activated; letter download failed: '+e.message+'. Retry from the profile or portal.') }
     } catch(e) { setMessage(e.message) } finally { setBusy(false) }
   }
   async function recordConsent(row) {
@@ -163,3 +155,4 @@ export default function AdminAmbassadorDrafts({ canWrite }) {
     </Modal>}
   </section>
 }
+

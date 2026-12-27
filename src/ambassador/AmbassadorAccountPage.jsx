@@ -1,3 +1,4 @@
+import { isCardIssued, isLetterIssued } from '../lib/ambassadorDocuments'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import AmbassadorLayout from './AmbassadorLayout'
@@ -34,11 +35,12 @@ export default function AmbassadorAccountPage({ navKey }) {
         {ambassador.status === 'Active' && <Link className="inline-block text-sm font-semibold text-blue-700" to={'/ambassadors/' + encodeURIComponent(ambassador.id)}>View public profile</Link>}
       </section>}
       {navKey === 'card' && <section className="bg-white rounded-2xl border border-gray-100 p-5 space-y-4">
-        {ambassador.cardImageUrl ? <><img src={ambassador.cardImageUrl} alt="Your MEDWEB ambassador card" className="max-w-md w-full rounded-xl"/><a className="inline-block text-blue-700 font-semibold text-sm" href={ambassador.cardImageUrl} download="MEDWEB-Ambassador-Card.jpg" target="_blank" rel="noreferrer">Download card</a></> : <p className="text-sm text-gray-500">Your ambassador card is not available yet.</p>}
-        <div>{ambassador.letterIssued ? <button disabled={busy} onClick={getLetter} className="rounded-lg bg-[#1655c3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Preparing…' : 'Download appointment letter'}</button> : <p className="text-sm text-gray-500">Your appointment letter is not available yet.</p>}</div>
+        {isCardIssued(ambassador) ? <><img src={ambassador.cardImageUrl} alt="Your MEDWEB ambassador card" className="max-w-md w-full rounded-xl"/><a className="inline-block text-blue-700 font-semibold text-sm" href={ambassador.cardImageUrl} download="MEDWEB-Ambassador-Card.jpg" target="_blank" rel="noreferrer">Download card</a></> : <p className="text-sm text-gray-500">Your ambassador card is not available yet.</p>}
+        <div>{isLetterIssued(ambassador) ? <button disabled={busy} onClick={getLetter} className="rounded-lg bg-[#1655c3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Preparing…' : 'Download appointment letter'}</button> : <p className="text-sm text-gray-500">Your appointment letter is not available yet.</p>}</div>
         {message && <p role="alert" className="text-sm text-red-700">{message}</p>}
       </section>}
       {['referral-link', 'referrals'].includes(navKey) && <><CourseReferralPanel partner={ambassador}/><Link to="/ambassador/dashboard" className="text-sm font-semibold text-blue-700">View webinar referrals and points on dashboard</Link></>}
     </main>
   </AmbassadorLayout>
 }
+

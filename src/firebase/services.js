@@ -912,6 +912,7 @@ export const ambassadorsService = {
   // to show 5 rows.
   getTop: (limitN = 5) => getAll(COLS.ambassadors, orderBy('students', 'desc'), limit(limitN)),
   getOne: id => getOne(COLS.ambassadors, id),
+  listenOne: (id, cb, onError) => onSnapshot(ref(COLS.ambassadors, id), snap => cb(snap.exists() ? {id: snap.id, ...snap.data()} : null), onError),
   add: data => add(COLS.ambassadors, { ...data, students: 0 }).then(id => { triggerSiteDataRebuild(); return id }),
   // Also used by the public self-claim flow (AmbassadorAcceptInvite.jsx) to
   // stamp authUid/hasLogin/referralCode on an existing doc — none of those
@@ -1913,3 +1914,4 @@ export const submissionsService = {
     return { webinarRegs, newsletter }
   },
 }
+

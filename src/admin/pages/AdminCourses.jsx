@@ -1,5 +1,5 @@
 import AdminCoursePartners from './AdminCoursePartners'
-import { COURSE_STAGES, getCourseStage } from '../../lib/courseStage'
+import { COURSE_STAGES, getCourseStage, validCourseDates } from '../../lib/courseStage'
 import CourseDescriptionEditor from '../components/CourseDescriptionEditor'
 import { referralPartners } from '../../firebase/referralPartners'
 import { useState, useEffect } from 'react'
@@ -23,7 +23,7 @@ import { karachiLocalToIso, karachiLocalToMs, isoToKarachiLocal } from '../../li
 
 const emptyForm = () => ({
   title: '', instructor: '', instructorImage: '', qualification: '', type: 'Free', status: 'Active',
-  category: 'Course', courseStage: 'Upcoming', fee: 0, ambassadorReferralAmount: '', collaboratorReferralAmount: '', referralCollaboratorIds: [],
+  category: 'Course', courseStage: 'Upcoming', courseStageMode: 'automatic', courseStartDate: '', courseEndDate: '', fee: 0, ambassadorReferralAmount: '', collaboratorReferralAmount: '', referralCollaboratorIds: [],
   description: '', shortDescription: '', fullDescription: '', fullDescriptionHtml: '',
   students: 0, revenue: 'PKR 0', rating: 0, imageUrl: '',
   whatsapp: '03291692899', courseDuration: '', tags: [], featured: false,
@@ -56,7 +56,7 @@ const emptyForm = () => ({
   mockTestEnabled: false, mockTestId: '',
 })
 
-function makeColumns(openEdit, handleDelete, openEnrollments) {
+function makeColumns(openEdit, handleDelete, openEnrollments, stageNow) {
   return [
     { key: 'imageUrl',   label: '',          render: (v, row) => v ? <CoverImage src={v} alt={row.title || ''} className="w-8 h-8 rounded-lg" /> : <div className="w-8 h-8 rounded-lg bg-blue-50" /> },
     { key: 'title',      label: 'Title',     render: (v, row) => (
@@ -73,6 +73,7 @@ function makeColumns(openEdit, handleDelete, openEnrollments) {
     )},
     { key: 'students',   label: 'Students',  render: v => <span className="font-bold text-[#1655c3]">{(v || 0).toLocaleString()}</span> },
     { key: 'rating',     label: 'Rating',    render: v => v > 0 ? <span className="text-amber-500 font-bold">⭐ {v}</span> : <span className="text-gray-300 text-xs">—</span> },
+    { key: 'courseStage', label: 'Delivery stage', render: (_, row) => <div><span className="text-xs font-bold text-[#1655c3]">{getCourseStage(row,stageNow)}</span><div className="text-[10px] text-gray-500">{row.courseStageMode === 'manual' || !validCourseDates(row.courseStartDate, row.courseEndDate) ? 'Manual' : 'Automatic'}</div></div> },
     { key: 'status',     label: 'Status',    render: v => {
       const m = { Active: 'bg-green-50 text-green-600', Draft: 'bg-yellow-50 text-yellow-600', Archived: 'bg-gray-100 text-gray-500' }
       return <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${m[v]}`}>{v}</span>
@@ -94,6 +95,8 @@ export default function AdminCourses() {
   const { canWrite } = useAdminPermissions()
   const toast = useToast()
   const confirmDialog = useConfirm()
+  const [stageNow,setStageNow] = useState(Date.now)
+  useEffect(() => { const timer=setInterval(() => setStageNow(Date.now()),30000); return () => clearInterval(timer) },[])
   const [data,    setData]    = useState([])
   const [loading, setLoading] = useState(true)
   const [modal,   setModal]   = useState(false)
@@ -143,7 +146,7 @@ export default function AdminCourses() {
       courseDuration: row.courseDuration || '', tags: Array.isArray(row.tags) ? row.tags : [], featured: !!row.featured,
       posterImage: row.posterImage || '', driveLink: row.driveLink || '', lectures: Array.isArray(row.lectures) ? row.lectures : [],
       faqs: Array.isArray(row.faqs) ? row.faqs.map(f => ({ question: String(f?.question || ''), answer: String(f?.answer || '') })) : [],
-      category: row.category === 'Workshop' ? 'Workshop' : 'Course', courseStage: getCourseStage(row), fee: row.fee || 0,
+      category: row.category === 'Workshop' ? 'Workshop' : 'Course', courseStage: row.courseStage || getCourseStage(row), courseStageMode: row.courseStageMode || (validCourseDates(row.courseStartDate, row.courseEndDate) ? 'automatic' : 'manual'), courseStartDate: row.courseStartDate || '', courseEndDate: row.courseEndDate || '', fee: row.fee || 0,
       ambassadorReferralAmount: row.ambassadorReferralAmount ?? '', collaboratorReferralAmount: row.collaboratorReferralAmount ?? '', referralCollaboratorIds: row.referralCollaboratorIds || [],
       registrationFormId: row.registrationFormId || '',
       eventDate: row.eventDate || '', startTime: row.startTime || '', endTime: row.endTime || '', platform: row.platform || '', joiningLink: '',
@@ -204,6 +207,9 @@ export default function AdminCourses() {
 
   const handleSave = async () => {
     if (!form.title.trim()) return
+    if ((form.courseStartDate || form.courseEndDate || form.courseStageMode === 'automatic') && !validCourseDates(form.courseStartDate, form.courseEndDate)) {
+      toast.error('Enter valid start and end dates (end must be on or after start), or choose manual mode without dates.'); return
+    }
     const faqs = form.faqs.map(f => ({ question: f.question.trim(), answer: f.answer.trim() }))
       .filter(f => f.question || f.answer)
     if (faqs.some(f => !f.question || !f.answer)) {
@@ -265,7 +271,7 @@ export default function AdminCourses() {
     try { await coursesService.delete(id) } catch (e) { toast.error('Error: ' + e.message) }
   }
 
-  const columns   = makeColumns(openEdit, handleDelete, setEnrollmentsFor)
+  const columns   = makeColumns(openEdit, handleDelete, setEnrollmentsFor, stageNow)
   const active    = data.filter(c => c.status === 'Active').length
   const totalStu  = data.reduce((a, c) => a + (c.students || 0), 0)
   const rated     = data.filter(c => c.rating > 0)
@@ -444,12 +450,19 @@ export default function AdminCourses() {
                 <span className="text-sm font-semibold text-gray-700">Featured Course</span>
               </label>
             </div>
-            <FormField label="Course stage (homepage display)">
-              <select className={inputCls} value={form.courseStage} onChange={set('courseStage')}>
-                {COURSE_STAGES.map(stage => <option key={stage}>{stage}</option>)}
-              </select>
-              <p className="text-xs text-gray-500 mt-1">Upcoming and in-progress courses stay pinned with a blue-green frame. Completed courses move in the carousel. Publishing status and enrollment settings are separate.</p>
-            </FormField>
+            <section className="border rounded-xl p-4 space-y-3">
+              <h3 className="font-bold">Course dates & delivery stage</h3>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <FormField label="Start date (PKT)"><input type="date" className={inputCls} value={form.courseStartDate} onChange={set('courseStartDate')} /></FormField>
+                <FormField label="End date (PKT)"><input type="date" min={form.courseStartDate || undefined} className={inputCls} value={form.courseEndDate} onChange={set('courseEndDate')} /></FormField>
+              </div>
+              <FormField label="Status control">
+                <select className={inputCls} value={form.courseStageMode} onChange={set('courseStageMode')}> <option value="automatic">Automatic — based on dates</option><option value="manual">Manual override</option></select>
+              </FormField>
+              {form.courseStageMode === 'manual' && <FormField label="Manual delivery stage"><select className={inputCls} value={form.courseStage} onChange={set('courseStage')}>{COURSE_STAGES.map(stage => <option key={stage}>{stage}</option>)}</select></FormField>}
+              <p className="text-sm font-semibold text-[#1655c3]">Current stage: {form.courseStageMode === 'automatic' && !validCourseDates(form.courseStartDate, form.courseEndDate) ? 'Set both dates' : getCourseStage(form,stageNow)}</p>
+              <p className="text-xs text-gray-500">Automatic stage uses Pakistan time; the end date is inclusive. Upcoming and in-progress courses stay pinned; completed courses move in the carousel. Publication and enrollment remain independent.</p>
+            </section>
             {form.type === 'Paid' && <section className="border rounded-xl p-4 space-y-3">
               <h3 className="font-bold">Course referral programme</h3><p className="text-xs text-gray-500">Leave amount blank to disable; 0 tracks enrollments without commission.</p>
               <FormField label="Ambassador commission (PKR per confirmed enrollment)"><input className={inputCls} type="number" min="0" step="1" value={form.ambassadorReferralAmount ?? ''} onChange={set('ambassadorReferralAmount')}/></FormField>
@@ -655,3 +668,4 @@ export default function AdminCourses() {
     </div>
   )
 }
+

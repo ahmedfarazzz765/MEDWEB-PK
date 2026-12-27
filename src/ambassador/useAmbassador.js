@@ -12,13 +12,19 @@ export default function useAmbassador() {
   const [ambassador, setAmbassador] = useState(undefined) // undefined = loading, null = signed out
 
   useEffect(() => {
+    let stopProfile = () => {}, generation = 0
     const unsub = onAuthStateChanged(auth, async user => {
+      const ticket = ++generation
+      stopProfile()
       if (!user) { setAmbassador(null); return }
       const a = await ambassadorsService.getByAuthUid(user.uid).catch(() => null)
-      setAmbassador(a)
+      if (ticket !== generation) return
+      if (!a) { setAmbassador(null); return }
+      stopProfile = ambassadorsService.listenOne(a.id, setAmbassador, () => setAmbassador(null))
     })
-    return unsub
+    return () => { generation++; stopProfile(); unsub() }
   }, [])
 
   return ambassador
 }
+

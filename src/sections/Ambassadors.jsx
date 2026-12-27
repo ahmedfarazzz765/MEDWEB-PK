@@ -41,12 +41,15 @@ export function AmbassadorCard({ a }) {
   const showImage = a.imageUrl && !imgError
   const stars = a.ranking || pointsToStars(a.points)
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-lg transition-all duration-300 p-6 pb-8 flex flex-col items-center text-center h-full">
+    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg transition-all duration-300 p-6 pb-6 flex flex-col items-center text-center h-full relative overflow-hidden">
+      <div aria-hidden="true" className="absolute top-0 inset-x-0 h-20 bg-gradient-to-br from-[#0A1B3D] via-[#1655c3] to-[#64ac37]" />
+      <div className="relative">
       {showImage
-        ? <CoverImage src={a.imageUrl} bias="center 25%" className="w-20 h-20 rounded-full ring-4 ring-white shadow-md" alt={a.name} onError={() => setImgError(true)} />
-        : <div className="w-20 h-20 rounded-full bg-[#1655c3] flex items-center justify-center text-white font-bold text-2xl ring-4 ring-white shadow-md">{a.name?.charAt(0)}</div>
+        ? <CoverImage src={a.imageUrl} bias="center 25%" className="w-24 h-24 rounded-2xl ring-4 ring-white shadow-md" alt={a.name} onError={() => setImgError(true)} />
+        : <div className="w-24 h-24 rounded-2xl bg-[#1655c3] flex items-center justify-center text-white font-bold text-2xl ring-4 ring-white shadow-md">{a.name?.charAt(0)}</div>
       }
-      <h3 className="mt-4 text-sm font-bold text-[#1a1a1a]">{a.name}</h3>
+      </div>
+      <h3 className="mt-4 text-base font-bold text-[#0A1B3D]">{a.name}</h3>
       <p className="text-xs font-semibold text-[#1655c3] mt-1">{displayAppointmentRole(a)}</p>{a.university&&<p className="text-xs text-gray-500 mt-0.5">{a.university}</p>}
       {stars > 0 && (
         <div className="mt-3">
@@ -58,9 +61,10 @@ export function AmbassadorCard({ a }) {
           {Number(a.points).toLocaleString()} <span className="text-xs font-semibold text-gray-400">pts</span>
         </div>
       )}
+      <div className="h-4 flex-1" />
       <button
         onClick={() => navigate(`/ambassadors/${a.id}`)}
-        className="mt-5 w-full text-xs font-semibold py-2 rounded-full border border-gray-200 text-gray-600 hover:border-[#1655c3] hover:text-[#1655c3] transition-colors"
+        className="mt-auto w-full text-xs font-semibold py-2.5 rounded-xl bg-[#0A1B3D] text-white hover:bg-[#1655c3] transition-colors"
       >
         View Profile
       </button>
@@ -167,3 +171,4 @@ export default function Ambassadors() {
     </section>
   )
 }
+
