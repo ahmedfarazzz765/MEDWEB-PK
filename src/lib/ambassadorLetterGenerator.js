@@ -114,6 +114,18 @@ async function compositeLetterCanvas({ ambassador, letterCfg }) {
   return canvas
 }
 
+export async function previewAmbassadorLetter(ambassador, letterCfg) {
+  if (ambassador?.letterIssued !== true) throw new Error('The admin has not issued this appointment letter.')
+  if (!letterCfg?.templateUrl) throw new Error('No letterhead template configured yet.')
+  const canvas = await compositeLetterCanvas({ ambassador, letterCfg })
+  // A reduced-resolution preview, not the downloadable PDF.
+  const preview = document.createElement('canvas')
+  const scale = Math.min(1, 720 / Math.max(canvas.width, canvas.height))
+  preview.width = Math.max(1,Math.round(canvas.width * scale)); preview.height = Math.max(1,Math.round(canvas.height * scale))
+  preview.getContext('2d').drawImage(canvas,0,0,preview.width,preview.height)
+  return preview.toDataURL('image/jpeg',0.82)
+}
+
 export async function downloadAmbassadorLetter(ambassador, letterCfg) {
   if (ambassador?.letterIssued !== true) throw new Error('The admin has not issued this appointment letter.')
   if (!letterCfg?.templateUrl) throw new Error('No letterhead template configured yet — ask an admin to upload one.')
@@ -129,4 +141,5 @@ export async function downloadAmbassadorLetter(ambassador, letterCfg) {
   pdf.addImage(dataUrl, 'PNG', 0, 0, canvas.width, canvas.height)
   pdf.save(`MEDWEB-Ambassador-Letter-${(ambassador.name || 'ambassador').replace(/\s+/g, '-')}.pdf`)
 }
+
 

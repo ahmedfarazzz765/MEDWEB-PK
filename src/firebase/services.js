@@ -981,6 +981,8 @@ export const ambassadorsService = {
 // which create a brand new adminUsers doc — an ambassador doc already
 // exists before the invite is ever issued).
 export const ambassadorInvitesService = {
+  // Admin-only query; invited email stays in the private invitation collection.
+  listForAmbassador: id => getAll('ambassadorInvites', where('ambassadorId', '==', id)),
   create: async ({ ambassadorId, name, email }) => {
     const token = crypto.randomUUID().replace(/-/g, '')
     await setDoc(doc(db, 'ambassadorInvites', token), {

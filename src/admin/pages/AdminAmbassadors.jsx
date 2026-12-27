@@ -1,6 +1,6 @@
 import AdminAmbassadorDrafts from './AdminAmbassadorDrafts'
 import { useState, useEffect } from 'react'
-import { Megaphone, Users, Trophy, MapPin, Star, Linkedin, Instagram, Facebook, MessageCircle, Mail, Copy, CheckCircle, X } from 'lucide-react'
+import { Megaphone, Users, Trophy, MapPin, Star, Linkedin, Instagram, Facebook, MessageCircle, Mail } from 'lucide-react'
 import StatCard    from '../components/StatCard'
 import DataTable   from '../components/DataTable'
 import Modal       from '../components/Modal'
@@ -9,12 +9,13 @@ import ImageUpload from '../components/ImageUpload'
 import AdminButton from '../components/AdminButton'
 import ActionButtons from '../components/ActionButtons'
 import AmbassadorLetterSettings from '../components/AmbassadorLetterSettings'
+import AmbassadorLoginDetails from '../components/AmbassadorLoginDetails'
 import CoverImage from '../../components/CoverImage'
 import SortableGrid, { SortableItem } from '../components/SortableGrid'
 import useAdminPermissions from '../hooks/useAdminPermissions'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
-import { ambassadorsService, settingsService, formsService, studentsDbService, ambassadorInvitesService, ambassadorRanksService, webinarsService } from '../../firebase/services'
+import { ambassadorsService, settingsService, formsService, studentsDbService, ambassadorRanksService, webinarsService } from '../../firebase/services'
 import { computeAmbassadorRank, DEFAULT_RANK_THRESHOLDS } from '../../lib/ambassadorRank'
 import { APPOINTMENT_CATEGORIES, APPOINTMENT_ROLES, LEGACY_ROLES, categoryForRole, rolesForCategory, validAppointment, displayAppointmentRole } from '../../lib/ambassadorAppointments'
 import { isCardIssued, isLetterIssued } from '../../lib/ambassadorDocuments'
@@ -22,7 +23,6 @@ import { makeAmbassadorCard } from '../../lib/ambassadorCard'
 import {
   sendAmbassadorWelcomeEmail, sendAmbassadorPointsUpdateEmail,
   sendAmbassadorRemovedEmail, sendAmbassadorUpdatedEmail,
-  sendAmbassadorLoginInviteEmail,
 } from '../../firebase/email'
 
 // Which fields trigger the generic "profile updated" email when changed,
@@ -91,7 +91,7 @@ function StarPicker({ value, onChange }) {
   )
 }
 
-function makeColumns(openEdit, handleDelete, rankThresholds, onIssueLogin, issuingLogin, onViewReferrals, canWrite, onDocument, documentBusy) {
+function makeColumns(openEdit, handleDelete, rankThresholds, onLoginDetails, onViewReferrals, canWrite, onDocument, documentBusy) {
   return [
     { key: 'imageUrl',   label: '',           render: (v, row) => v ? <CoverImage src={v} alt={row.name || ''} bias="center 25%" className="w-8 h-8 rounded-full" /> : <div className="w-8 h-8 rounded-full bg-blue-50" /> },
     { key: 'name',       label: 'Name',        render: v => <span className="font-semibold text-[#1a1a1a]">{v}</span> },
@@ -125,13 +125,10 @@ function makeColumns(openEdit, handleDelete, rankThresholds, onIssueLogin, issui
         <button onClick={() => onViewReferrals(row)} title="View referrals" className="p-1.5 rounded-lg hover:bg-blue-50 text-[#1655c3] transition-colors">
           <Users size={14} />
         </button>
-        {canWrite && !row.hasLogin && (
-          <button onClick={() => onIssueLogin(row)} disabled={issuingLogin === row.id || !!row.inviteSentAt}
-            title={row.inviteSentAt ? 'Invite already sent' : 'Issue Login'}
-            className="p-1.5 rounded-lg hover:bg-blue-50 text-[#1655c3] transition-colors disabled:opacity-30 disabled:hover:bg-transparent">
-            <Mail size={14} />
-          </button>
-        )}
+        <button onClick={() => onLoginDetails(row)} title="Login details" aria-label={`Login details for ${row.name}`}
+          className="flex items-center gap-1 rounded-lg border border-blue-200 px-2 py-1 text-xs font-semibold text-[#1655c3] hover:bg-blue-50 whitespace-nowrap">
+          <Mail size={14} /> Login details
+        </button>
       </div>
     )},
   ]
@@ -153,9 +150,7 @@ export default function AdminAmbassadors() {
   const [applySaved, setApplySaved] = useState(false)
 
   // Ambassador Login / Referral additions
-  const [justInvited, setJustInvited] = useState(null) // { name, link }
-  const [copiedInvite, setCopiedInvite] = useState(false)
-  const [issuingLogin, setIssuingLogin] = useState(null) // ambassador id currently issuing
+  const [loginFor, setLoginFor] = useState(null)
   const [rankThresholds, setRankThresholds] = useState(DEFAULT_RANK_THRESHOLDS)
   const [thresholdsSaved, setThresholdsSaved] = useState(false)
   const [referralsFor, setReferralsFor] = useState(null) // ambassador row
@@ -206,30 +201,6 @@ export default function AdminAmbassadors() {
       }
     } catch(e) { toast.error(e.message) } finally { setDocumentBusy('') }
   }
-  const handleIssueLogin = async row => {
-    if (!row.email) { toast.error('This ambassador needs an email on file before a login can be issued.'); return }
-    setIssuingLogin(row.id)
-    try {
-      const token = await ambassadorInvitesService.create({ ambassadorId: row.id, name: row.name, email: row.email })
-      const link = `${window.location.origin}/ambassador/invite/${token}`
-      // The actual notification the ambassador needs — a dedicated invite
-      // template, never sendAmbassadorUpdatedEmail (that one fires from
-      // handleSave below on unrelated profile edits and has no login link).
-      const result = await sendAmbassadorLoginInviteEmail({ name: row.name, email: row.email, link })
-      // Denormalized onto the ambassador doc (not just local state) so the
-      // "Invite Sent" button state survives a page reload and isn't lost if
-      // the admin navigates away before claiming.
-      await ambassadorsService.update(row.id, { inviteSentAt: new Date().toISOString() })
-      setJustInvited({ name: row.name, link, emailSent: result?.sent !== false && !result?.skipped })
-    } catch (e) { toast.error('Error: ' + e.message) }
-    finally { setIssuingLogin(null) }
-  }
-  const copyInviteLink = () => {
-    navigator.clipboard?.writeText(justInvited.link)
-    setCopiedInvite(true)
-    setTimeout(() => setCopiedInvite(false), 1500)
-  }
-
   const openReferrals = async row => {
     setReferralsFor(row)
     setReferralRows(null)
@@ -353,36 +324,14 @@ export default function AdminAmbassadors() {
     } catch (e) { toast.error('Error: ' + e.message) }
   }
 
-  const columns  = makeColumns(openEdit, handleDelete, rankThresholds, handleIssueLogin, issuingLogin, openReferrals, canWrite, handleDocument, documentBusy)
+  const columns  = makeColumns(openEdit, handleDelete, rankThresholds, setLoginFor, openReferrals, canWrite, handleDocument, documentBusy)
   const active   = data.filter(a => a.status === 'Active').length
   const cities   = [...new Set(data.map(a => a.city))].length
   const referred = data.reduce((acc, a) => acc + (a.students || 0), 0)
 
   return (
     <div className="p-6 space-y-6">
-      {/* Ambassador Login invite link — shown once right after "Issue Login" */}
-      {justInvited && (
-        <div className="bg-green-50 border border-green-100 rounded-2xl px-5 py-4">
-          <div className="flex items-start gap-3">
-            <CheckCircle size={18} className="text-green-600 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-green-700 mb-1">Login invite created for {justInvited.name}</p>
-              <p className="text-xs text-green-700/80 mb-2">
-                {justInvited.emailSent
-                  ? "We've emailed them this link — they'll set their own password and get a referral code when they open it. You can also forward it yourself (WhatsApp, etc.) if needed. The link only works once."
-                  : "Email sending isn't configured (see Email Settings), so this wasn't emailed automatically — send this link to them yourself (WhatsApp, email, etc.). The link only works once."}
-              </p>
-              <div className="bg-white rounded-xl border border-green-200 px-4 py-2.5 font-mono text-xs text-[#1a1a1a] flex items-center justify-between gap-3">
-                <span className="truncate">{justInvited.link}</span>
-                <button onClick={copyInviteLink} className="shrink-0 flex items-center gap-1 text-[11px] font-bold text-[#1655c3] hover:underline">
-                  <Copy size={12} /> {copiedInvite ? 'Copied!' : 'Copy'}
-                </button>
-              </div>
-            </div>
-            <button onClick={() => setJustInvited(null)} className="text-green-400 hover:text-green-600 shrink-0"><X size={16} /></button>
-          </div>
-        </div>
-      )}
+      {loginFor && <AmbassadorLoginDetails row={data.find(r => r.id === loginFor.id) || loginFor} canWrite={canWrite} onClose={() => setLoginFor(null)} />}
 
       {/* Referral Rank Thresholds */}
       <div className="glass-solid p-5">

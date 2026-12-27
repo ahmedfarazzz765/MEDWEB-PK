@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { signInWithEmailAndPassword } from 'firebase/auth'
+import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth'
 import { auth } from '../firebase/config'
 import { Eye, EyeOff, Lock, Mail, Info, ArrowRight, Megaphone } from 'lucide-react'
 import { ambassadorsService } from '../firebase/services'
@@ -17,7 +17,21 @@ export default function AmbassadorLogin() {
   const [password,  setPassword]  = useState('')
   const [error,     setError]     = useState('')
   const [loading,   setLoading]   = useState(false)
+  const [resetting, setResetting] = useState(false)
+  const [resetMessage, setResetMessage] = useState('')
   const navigate = useNavigate()
+
+  async function handleReset() {
+    if (!email.trim()) { setError('Enter your registered email first.'); return }
+    setResetting(true); setError(''); setResetMessage('')
+    try {
+      await sendPasswordResetEmail(auth, email.trim())
+      setResetMessage('If an account exists for this email, check your inbox for a password reset link.')
+    } catch (e) {
+      if (e.code === 'auth/user-not-found') setResetMessage('If an account exists for this email, check your inbox for a password reset link.')
+      else setError('Could not request a reset. Please check your email and try again.')
+    } finally { setResetting(false) }
+  }
 
   const handleLogin = async () => {
     if (!email || !password) { setError('Please enter email and password'); return }
@@ -83,6 +97,9 @@ export default function AmbassadorLogin() {
                   <button onClick={() => setShowPw(!showPw)} className="text-gray-400 hover:text-gray-600 transition-colors">{showPw ? <EyeOff size={16} /> : <Eye size={16} />}</button>
                 </div>
               </div>
+
+              <div className="text-right"><button type="button" onClick={handleReset} disabled={resetting || loading} className="text-sm font-semibold text-[#1655c3] hover:underline disabled:opacity-50">{resetting?'Requesting…':'Forgot password?'}</button></div>
+              {resetMessage && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{resetMessage}</p>}
 
               <div className="flex items-start gap-2.5 text-xs text-gray-500 bg-blue-50 rounded-xl px-4 py-3 border border-blue-100">
                 <Info size={14} className="text-[#1655c3] shrink-0 mt-0.5" />
