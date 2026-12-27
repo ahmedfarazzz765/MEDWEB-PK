@@ -3,6 +3,7 @@ import { Mail, Copy, KeyRound } from 'lucide-react'
 import { sendPasswordResetEmail } from 'firebase/auth'
 import { auth } from '../../firebase/config'
 import { ambassadorInvitesService, ambassadorsService } from '../../firebase/services'
+import { getApprovedDraftLoginEmail } from '../../firebase/ambassadorDrafts'
 import { sendAmbassadorLoginInviteEmail } from '../../firebase/email'
 import Modal from './Modal'
 import { useConfirm } from './ConfirmDialog'
@@ -18,6 +19,7 @@ function dateLabel(value) {
 const action = 'inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 px-4 py-2.5 text-sm font-bold text-[#1655c3] hover:bg-blue-50 disabled:opacity-50'
 export default function AmbassadorLoginDetails({row, canWrite, onClose}) {
   const [invites,setInvites] = useState(null)
+  const [draftEmail,setDraftEmail] = useState('')
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState('')
   const [error,setError] = useState('')
@@ -26,8 +28,12 @@ export default function AmbassadorLoginDetails({row, canWrite, onClose}) {
   useEffect(() => {
     let cancelled = false
     setInvites(null)
-    ambassadorInvitesService.listForAmbassador(row.id).then(list => {
-      if (!cancelled) setInvites(list.sort((a,b)=>millis(b.createdAt)-millis(a.createdAt)))
+    setDraftEmail('')
+    Promise.all([ambassadorInvitesService.listForAmbassador(row.id),getApprovedDraftLoginEmail(row.id)]).then(([list, approvedEmail]) => {
+      if (!cancelled) {
+        setDraftEmail(approvedEmail)
+        setInvites(list.sort((a,b)=>millis(b.createdAt)-millis(a.createdAt)))
+      }
     }).catch(()=>{ if(!cancelled){setError('Could not load login records. Close and try again.');setInvites([])} })
     return () => { cancelled = true }
   },[row.id])
@@ -35,7 +41,7 @@ export default function AmbassadorLoginDetails({row, canWrite, onClose}) {
     || invites?.find(i=>i.claimed && !row.authUid)
   const pending = invites?.find(i=>!i.claimed)
   // Prefer the registered account's original invite, not an edited contact email.
-  const email = (active ? claimed?.email || (!invites?.length ? row.email : '') : pending?.email || row.email) || ''
+  const email = (active ? claimed?.email || (!invites?.length ? row.email : '') : pending?.email || draftEmail || row.email) || ''
   const inviteUrl = pending && !active ? window.location.origin+'/ambassador/invite/'+pending.id : ''
   async function issue() {
     if(!canWrite || busy || active || !email || row.status!=='Active' || error) return
@@ -47,7 +53,7 @@ export default function AmbassadorLoginDetails({row, canWrite, onClose}) {
       if (!fresh || fresh.hasLogin || fresh.authUid || fresh.status !== 'Active') throw new Error('Account status changed. Close and reopen Login details.')
       const records = await ambassadorInvitesService.listForAmbassador(row.id)
       const existing = records.filter(i=>!i.claimed).sort((a,b)=>millis(b.createdAt)-millis(a.createdAt))[0]
-      const destination = existing?.email || email
+      const destination = existing?.email || await getApprovedDraftLoginEmail(row.id) || fresh.email
       if(destination !== email) throw new Error('Login email changed. Close and reopen Login details.')
       const token = existing?.id || await ambassadorInvitesService.create({ambassadorId:row.id,name:row.name,email})
       const link = window.location.origin+'/ambassador/invite/'+token
@@ -76,7 +82,7 @@ export default function AmbassadorLoginDetails({row, canWrite, onClose}) {
   }
   return <Modal title={'Login details — '+row.name} onClose={()=>{if(!busy)onClose()}}>
     {invites===null?<p className="text-sm text-gray-500">Loading private login record…</p>:<div className="space-y-4">
-      <div className="flex items-center justify-between gap-3"><span className="font-semibold text-sm">Account status</span><span className={'rounded-full px-3 py-1 text-xs font-bold '+(active?'bg-green-100 text-green-700':pending?'bg-amber-100 text-amber-800':'bg-slate-100 text-slate-600')}>{active?'Active':pending?'Invitation pending':'Not set up'}</span></div>
+      <div className="flex items-center justify-between gap-3"><span className="font-semibold text-sm">Account status</span><span className={'rounded-full px-3 py-1 text-xs font-bold '+(active?'bg-green-100 text-green-700':pending?'bg-amber-100 text-amber-800':'bg-slate-100 text-slate-600')}>{active?'Active':pending?'Invitation pending':'Not issued'}</span></div>
       <div className="rounded-xl bg-slate-50 p-4 space-y-3 text-sm">
         <div><p className="text-xs text-slate-500">Login email / ID</p><div className="flex items-start gap-2"><strong className="min-w-0 break-all">{email||'Not available'}</strong>{email&&<button type="button" aria-label="Copy login email" onClick={()=>copy(email)}><Copy size={15}/></button>}</div></div>
         <div><p className="text-xs text-slate-500">Ambassador code</p><p className="break-all font-semibold">{row.ambCode||'Not assigned'}</p></div>

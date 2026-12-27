@@ -18,10 +18,10 @@ import { useConfirm } from '../components/ConfirmDialog'
 import { ambassadorsService, settingsService, formsService, studentsDbService, ambassadorRanksService, webinarsService } from '../../firebase/services'
 import { computeAmbassadorRank, DEFAULT_RANK_THRESHOLDS } from '../../lib/ambassadorRank'
 import { APPOINTMENT_CATEGORIES, APPOINTMENT_ROLES, LEGACY_ROLES, categoryForRole, rolesForCategory, validAppointment, displayAppointmentRole } from '../../lib/ambassadorAppointments'
-import { isCardIssued, isLetterIssued } from '../../lib/ambassadorDocuments'
+import { isCardIssued, isLetterIssued, canIssueAmbassadorDocuments, newAmbassadorIssuanceState } from '../../lib/ambassadorDocuments'
 import { makeAmbassadorCard } from '../../lib/ambassadorCard'
 import {
-  sendAmbassadorWelcomeEmail, sendAmbassadorPointsUpdateEmail,
+  sendAmbassadorPointsUpdateEmail,
   sendAmbassadorRemovedEmail, sendAmbassadorUpdatedEmail,
 } from '../../firebase/email'
 
@@ -117,7 +117,7 @@ function makeColumns(openEdit, handleDelete, rankThresholds, onLoginDetails, onV
       : <span className="text-xs text-gray-300 italic">Not set up</span> },
     { key: 'documents', label: 'Documents', render: (_, row) => <div className="flex flex-col gap-1 min-w-[115px]">{['card','letter'].map(kind => {
       const issued = kind === 'card' ? isCardIssued(row) : isLetterIssued(row)
-      return canWrite ? <button key={kind} disabled={!!documentBusy || (!issued && row.status !== 'Active')} onClick={() => onDocument(row,kind)} className={`rounded-md border px-2 py-1 text-xs font-semibold disabled:opacity-50 ${issued ? 'border-green-200 text-green-700 bg-green-50' : 'border-blue-200 text-blue-700 bg-white'}`} title={issued ? 'Revoke access' : 'Issue document'}>{documentBusy === row.id+kind ? 'Saving…' : issued ? '✓ '+kind+' issued · revoke' : 'Issue '+kind}</button> : <span key={kind} className="text-xs">{kind}: {issued ? 'Issued' : 'Pending'}</span>
+      return canWrite ? <button key={kind} disabled={!!documentBusy || (!issued && !canIssueAmbassadorDocuments(row))} onClick={() => onDocument(row,kind)} className={`rounded-md border px-2 py-1 text-xs font-semibold disabled:opacity-50 ${issued ? 'border-green-200 text-green-700 bg-green-50' : 'border-blue-200 text-blue-700 bg-white'}`} title={issued ? 'Revoke access' : canIssueAmbassadorDocuments(row) ? 'Issue document' : 'Available after login activation'}>{documentBusy === row.id+kind ? 'Saving…' : issued ? '✓ '+kind+' issued · revoke' : canIssueAmbassadorDocuments(row) ? 'Issue '+kind : kind+' pending · login required'}</button> : <span key={kind} className="text-xs">{kind}: {issued ? 'Issued' : 'Pending'}</span>
     })}</div> },
     { key: 'id',         label: 'Actions',     render: (v, row) => (
       <div className="flex items-center gap-1">
@@ -187,10 +187,14 @@ export default function AdminAmbassadors() {
   const handleDocument = async (row, kind) => {
     if (!canWrite || documentBusy) return
     const issued = kind === 'card' ? isCardIssued(row) : isLetterIssued(row)
-    if (!issued && row.status !== 'Active') return
+    if (!issued && !canIssueAmbassadorDocuments(row)) return
     if (!await confirmDialog((issued ? 'Revoke ' : 'Issue ') + kind + ' for ' + row.name + '?')) return
     setDocumentBusy(row.id + kind)
     try {
+      const latest = await ambassadorsService.getOne(row.id)
+      if (!latest || (!issued && !canIssueAmbassadorDocuments(latest))) throw new Error('The ambassador must activate their login before a document can be issued.')
+      const stillIssued = kind === 'card' ? isCardIssued(latest) : isLetterIssued(latest)
+      if (stillIssued !== issued) throw new Error('Document status changed. Try again.')
       if (kind === 'card') {
         const code = row.ambCode || 'MW-AMB-' + row.id.replace(/-/g,'').slice(-12).toUpperCase()
         const img = issued ? '' : await makeAmbassadorCard({fullName:row.name, universityName:row.university, photoDataUrl:row.imageUrl}, displayAppointmentRole(row), row.id, code)
@@ -281,13 +285,9 @@ export default function AdminAmbassadors() {
         payload.cardImageUrl=await makeAmbassadorCard({fullName:form.name,universityName:form.university,photoDataUrl:form.imageUrl},form.rank,editId,form.ambCode)
       }
       if (modal === 'add') {
-        Object.assign(payload, {cardIssued:false, letterIssued:false, cardImageUrl:''})
+        Object.assign(payload, newAmbassadorIssuanceState())
         await ambassadorsService.add(payload)
         if (payload.email) {
-          sendAmbassadorWelcomeEmail({
-            name: payload.name, email: payload.email,
-            ambCode: payload.ambCode, university: payload.university, rank: payload.rank,
-          }).catch(() => {})
           studentsDbService.upsertFromAmbassador({
             email: payload.email, name: payload.name, phone: payload.phone,
             university: payload.university, degree: payload.degreeProgram, city: payload.city,
@@ -445,7 +445,7 @@ export default function AdminAmbassadors() {
         <Modal title={modal === 'add' ? 'Add Ambassador' : 'Edit Ambassador'} onClose={closeModal} wide>
           <div className="space-y-4">
             <ImageUpload value={form.imageUrl} onChange={setImg} folder="medweb/ambassadors" label="Profile Photo" />
-            {modal === 'edit' && isCardIssued(editOriginal) ? <ImageUpload value={form.cardImageUrl} onChange={setCardImg} folder="medweb/ambassadors/cards" label="Replace issued card image" /> : <p className="text-xs text-gray-500">Card and letter are issued separately from the Documents column after approval.</p>}
+            {modal === 'edit' && isCardIssued(editOriginal) ? <ImageUpload value={form.cardImageUrl} onChange={setCardImg} folder="medweb/ambassadors/cards" label="Replace issued card image" /> : <p className="text-xs text-gray-500">Public profile only. Issue login from Login details first; card and letter remain pending until account activation and separate admin issuance.</p>}
             <div className="grid grid-cols-2 gap-4">
               <FormField label="Full Name">
                 <input className={inputCls} value={form.name} onChange={set('name')} placeholder="Ali Khan" />
