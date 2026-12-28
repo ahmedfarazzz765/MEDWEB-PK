@@ -5,9 +5,8 @@ import { displayAppointmentRole } from '../lib/ambassadorAppointments'
 import { useSiteData } from '../hooks/useSiteData'
 import { ambassadorsService } from '../firebase/services'
 import SectionHeading from '../components/SectionHeading'
-import InfiniteMarquee from '../components/InfiniteMarquee'
+import AmbassadorShowcase, { AmbassadorDivider, AmbassadorWatermarks } from './AmbassadorShowcase'
 import CardRowSkeleton from '../components/CardRowSkeleton'
-import BrandWatermark from '../components/BrandWatermark'
 import Skeleton from '../components/Skeleton'
 import CoverImage from '../components/CoverImage'
 
@@ -87,7 +86,9 @@ export default function Ambassadors() {
 
   const { site, ambassadors: rawAmbassadors, loading: ambassadorsLoading } = useSiteData()
   // siteData.ambassadors is already Active-only and public-fields-only.
-  const ambassadors = ambassadorsLoading ? null : rawAmbassadors
+  const [liveAmbassadors, setLiveAmbassadors] = useState(null)
+  useEffect(() => ambassadorsService.listenActive(setLiveAmbassadors, () => {}), [])
+  const ambassadors = liveAmbassadors ?? (ambassadorsLoading ? null : rawAmbassadors)
 
   useEffect(() => {
     if (!site) return
@@ -115,9 +116,10 @@ export default function Ambassadors() {
   const universities = !loading && !empty ? new Set(ambassadors.map(a => a.university).filter(Boolean)).size : 0
 
   return (
-    <section id="ambassadors" className="py-10 sm:py-12 px-4 bg-white relative overflow-hidden">
-      <BrandWatermark seed={8} />
-      <div className="max-w-7xl mx-auto relative z-10">
+    <section id="ambassadors" className="amb-section bg-white relative overflow-hidden">
+      <AmbassadorDivider />
+      <AmbassadorWatermarks />
+      <div className="max-w-7xl mx-auto relative z-10 py-10 sm:py-12 px-4">
         <SectionHeading word1={heading1} word2={heading2}
           subtitle={subtitle}
           className="mb-4" />
@@ -150,15 +152,7 @@ export default function Ambassadors() {
               ))}
             </div>
 
-            {ambassadors.length<=3 ? <div className="flex flex-wrap justify-center gap-5">{ambassadors.map(a=><div className="w-full max-w-[280px]" key={a.id}><AmbassadorCard a={a}/></div>)}</div> : <InfiniteMarquee
-              items={ambassadors}
-              pauseOnHover
-              showNav
-              gap={20}
-              itemClassName="w-[min(85vw,320px)] sm:w-[280px]"
-              keyFn={(a, i) => a.id || i}
-              renderItem={a => <AmbassadorCard a={a} />}
-            />}
+            <AmbassadorShowcase items={ambassadors} />
           </>
         )}
 
@@ -172,6 +166,7 @@ export default function Ambassadors() {
           </div>
         )}
       </div>
+      <AmbassadorDivider />
     </section>
   )
 }
