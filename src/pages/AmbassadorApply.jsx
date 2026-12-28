@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, ArrowRight, CheckCircle, AlertTriangle, Clock } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle, Clock } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../sections/Footer'
 import UniversitySelect from '../components/UniversitySelect'
@@ -40,7 +40,7 @@ export default function AmbassadorApply() {
   const [step, setStep] = useState(0)
   const [rulesAccepted, setRulesAccepted] = useState(false)
   const [error, setError] = useState('')
-  const [status, setStatus] = useState('idle') // idle | submitting | success | rejected
+  const [status, setStatus] = useState('idle') // idle | submitting | success
 
   const [common, setCommon] = useState({
     fullName: '', gender: '', city: '', university: emptyUni(), campusNote: '',
@@ -48,6 +48,7 @@ export default function AmbassadorApply() {
   })
   const [roleValues, setRoleValues] = useState({})
   const [otherPlatform, setOtherPlatform] = useState('')
+  const [otherPlatformName, setOtherPlatformName] = useState('')
   const [declaration, setDeclaration] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState('')
@@ -150,11 +151,11 @@ export default function AmbassadorApply() {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(common.email)) return 'Please enter a valid email address.'
       return ''
     }
-    if (i === 1 && role.leadership) {
+    if (i === 1) {
       if (!otherPlatform) return 'Please answer the question about other platforms.'
-      if (otherPlatform === 'no') {
+      if (role.leadership) {
         if (!roleValues.plan || !roleValues.plan.trim()) return 'Please describe your plan.'
-        if (!declaration) return 'Please confirm the declaration.'
+        if (otherPlatform === 'no' && !declaration) return 'Please confirm the declaration.'
         if (!roleValues.photoDataUrl) return 'Please upload your photo.'
       }
       return ''
@@ -182,7 +183,7 @@ export default function AmbassadorApply() {
   }
 
   async function handleSubmit() {
-    const msg = validateStep(3)
+    const msg = [0, 1, 2, 3].map(validateStep).find(Boolean)
     if (msg) { setError(msg); return }
     setError('')
     setStatus('submitting')
@@ -200,8 +201,6 @@ export default function AmbassadorApply() {
         return
       }
 
-      const rejectedOtherPlatform = role.leadership && otherPlatform === 'yes'
-
       const data = {
         role: role.key,
         roleSlug: role.slug,
@@ -218,8 +217,10 @@ export default function AmbassadorApply() {
         semester: common.semester.trim(),
         whatsapp: wa,
         email: em,
-        ...(!rejectedOtherPlatform ? roleValues : {}),
-        ...(role.leadership ? { otherPlatform, declaration: otherPlatform === 'no' ? declaration : false } : {}),
+        ...roleValues,
+        otherPlatform,
+        ...(otherPlatform === 'yes' ? { otherPlatformName: otherPlatformName.trim() } : {}),
+        ...(role.leadership ? { declaration: otherPlatform === 'no' ? declaration : false } : {}),
         ...(wantsSecond && secondSlug ? {
           secondChoiceRole: secondRole?.key || '',
           secondChoiceSlug: secondSlug,
@@ -230,26 +231,24 @@ export default function AmbassadorApply() {
         volunteerAgreement,
         accuracyDeclaration,
         displayConsent,
-        status: rejectedOtherPlatform ? 'rejected_other_platform' : 'received',
+        status: 'received',
       }
 
       const appId = await ambApplicationsService.submit({ whatsappHash: waHash, emailHash: emHash, data })
-      setStatus(rejectedOtherPlatform ? 'rejected' : 'success')
+      setStatus('success')
       window._ambLastAppId = appId
       window.scrollTo({ top: 0, behavior: 'smooth' })
 
       // Fire-and-forget: the submission already succeeded, so an email
       // failure (or a disabled Brevo config) must never block the success
       // screen the applicant is already looking at.
-      if (!rejectedOtherPlatform) {
-        sendAmbApplicationReceivedEmail({
+      sendAmbApplicationReceivedEmail({
           name: common.fullName.trim(),
           email: em,
           roleTitle: role.title,
           university: common.university.universityName || common.university.universityOther || '',
           whatsappGroups: config?.whatsappGroups,
-        }).catch(e => console.error('Application received email failed:', e))
-      }
+      }).catch(e => console.error('Application received email failed:', e))
     } catch (e) {
       console.error(e)
       setStatus('idle')
@@ -257,7 +256,7 @@ export default function AmbassadorApply() {
     }
   }
 
-  if (status === 'success' || status === 'rejected') {
+  if (status === 'success') {
     return (
       <div className="font-poppins bg-[#f7f9fc] min-h-screen">
         <Navbar />
@@ -266,8 +265,6 @@ export default function AmbassadorApply() {
             initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
             className="bg-white rounded-3xl shadow-[0_8px_40px_rgba(0,0,0,0.06)] p-8 sm:p-10 text-center"
           >
-            {status === 'success' ? (
-              <>
                 <div className="w-20 h-20 rounded-full bg-amb-green/10 flex items-center justify-center mx-auto mb-6">
                   <CheckCircle size={44} className="text-amb-green" />
                 </div>
@@ -277,20 +274,6 @@ export default function AmbassadorApply() {
                   for <span className="font-semibold text-amb-navy">{role.title}</span> has been submitted.
                 </p>
                 <div className="mb-6"><WhatsAppGroups groups={config?.whatsappGroups} variant="success" /></div>
-              </>
-            ) : (
-              <>
-                <div className="w-20 h-20 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-6">
-                  <AlertTriangle size={40} className="text-red-500" />
-                </div>
-                <h1 className="text-2xl font-black text-amb-navy mb-2">Application not accepted</h1>
-                <p className="text-gray-500 mb-6">
-                  Leadership candidates must not hold an ambassador or representative post with any other platform or
-                  organisation at the same time. We appreciate your interest and hope to see you apply for a
-                  non-leadership role in the future.
-                </p>
-              </>
-            )}
             <Link
               to="/ambassador"
               className="inline-block px-8 py-3 rounded-xl text-sm font-bold text-white bg-amb-navy hover:bg-amb-navy/90 transition-colors"
@@ -387,36 +370,33 @@ export default function AmbassadorApply() {
 
                 {step === 1 && (
                   <>
-                    {role.leadership && (
-                      <div className="space-y-4 pb-4 border-b border-gray-100">
+                    <div className="space-y-4 pb-4 border-b border-gray-100">
                         <div>
                           <label className={labelCls}>Are you currently an ambassador, representative or office-bearer of any other platform/organisation?</label>
                           <div className="flex gap-2">
                             {['No', 'Yes'].map(opt => {
                               const v = opt.toLowerCase()
                               return (
-                                <button key={opt} type="button" onClick={() => setOtherPlatform(v)} className={`flex-1 text-sm px-4 py-2.5 rounded-xl border transition-colors ${otherPlatform === v ? (v === 'yes' ? 'bg-red-500 text-white border-red-500 font-semibold' : 'bg-amb-green text-white border-amb-green font-semibold') : 'border-gray-200 text-gray-600'}`}>{opt}</button>
+                                <button key={opt} type="button" onClick={() => setOtherPlatform(v)} className={`flex-1 text-sm px-4 py-2.5 rounded-xl border transition-colors ${otherPlatform === v ? 'bg-amb-green text-white border-amb-green font-semibold' : 'border-gray-200 text-gray-600'}`}>{opt}</button>
                               )
                             })}
                           </div>
                         </div>
                         {otherPlatform === 'yes' && (
-                          <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">
-                            Leadership candidates must not hold a post elsewhere. You can still submit this application,
-                            but it will be recorded as not accepted for this role.
+                          <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 space-y-2">
+                            <label className={labelCls} htmlFor="other-platform-name">Other platform / organisation name (optional)</label>
+                            <input id="other-platform-name" className={inputCls} maxLength={200} value={otherPlatformName} onChange={e=>setOtherPlatformName(e.target.value)} placeholder="Name of the platform, if you wish to mention it" />
+                            <p className="text-sm text-blue-800">Your application will be submitted normally for MEDWEB admin review. Other-platform affiliation does not automatically disqualify you.</p>
                           </div>
                         )}
-                        {otherPlatform === 'no' && (
+                        {role.leadership && otherPlatform === 'no' && (
                           <label className="flex items-start gap-2.5 text-sm text-gray-600 cursor-pointer">
                             <input type="checkbox" checked={declaration} onChange={e => setDeclaration(e.target.checked)} className="mt-0.5 accent-amb-green" />
                             <span>I confirm I do not hold an ambassador/representative post with any other platform. If this is found false, my candidacy will be cancelled and I may be barred from future MEDWEB programmes.</span>
                           </label>
                         )}
                       </div>
-                    )}
-                    {!(role.leadership && otherPlatform === 'yes') && (
-                      <RoleFields roleKey={role.key} values={roleValues} setValue={setRoleField} onPhotoFile={handlePhotoFile} photoError={photoError} photoBusy={photoBusy} />
-                    )}
+                    <RoleFields roleKey={role.key} values={roleValues} setValue={setRoleField} onPhotoFile={handlePhotoFile} photoError={photoError} photoBusy={photoBusy} />
                   </>
                 )}
 

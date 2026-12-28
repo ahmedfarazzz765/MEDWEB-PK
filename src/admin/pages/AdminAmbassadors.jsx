@@ -19,6 +19,7 @@ import { computeAmbassadorRank, DEFAULT_RANK_THRESHOLDS } from '../../lib/ambass
 import { APPOINTMENT_CATEGORIES, APPOINTMENT_ROLES, LEGACY_ROLES, categoryForRole, rolesForCategory, validAppointment, displayAppointmentRole } from '../../lib/ambassadorAppointments'
 import { isCardIssued, isLetterIssued, canIssueAmbassadorDocuments, newAmbassadorIssuanceState } from '../../lib/ambassadorDocuments'
 import { changeAmbassadorDocument, migrateLegacyCredentials, migrateSharedLetterTemplate } from '../../firebase/ambassadorCredentialStore'
+import { getApprovedDraftContact, updateApprovedDraftContact } from '../../firebase/ambassadorDrafts'
 import PhotoCropField from '../../components/PhotoCropField'
 import {
   sendAmbassadorPointsUpdateEmail,
@@ -72,7 +73,7 @@ const emptyForm = () => ({
   name: '', university: '', city: '', gender: '',
   rank: '', appointmentCategory: 'legacy', status: 'Active', students: 0, points: 0, imageUrl: '', cnic: '',
   email: '', phone: '',
-  ambCode: '',
+  ambCode: '', appointmentDate: '',
   degreeProgram: '', semester: '',
   socialLinks: { linkedin: '', instagram: '', facebook: '', whatsapp: '' },
   ranking: 0,
@@ -144,6 +145,7 @@ export default function AdminAmbassadors() {
   const [form,    setForm]    = useState(emptyForm)
   const [editId,  setEditId]  = useState(null)
   const [editOriginal, setEditOriginal] = useState(null)
+  const [privateContact, setPrivateContact] = useState(null)
   const [saving,  setSaving]  = useState(false)
   const [forms,   setForms]   = useState([])
   const [applyCfg, setApplyCfg] = useState({ ambassadorApplyEnabled: true, ambassadorApplyFormId: '', ambassadorApplyLink: '' })
@@ -232,14 +234,17 @@ export default function AdminAmbassadors() {
     ambassadorsService.reorder(reordered).catch(e => toast.error('Error saving order: ' + e.message))
   }
 
-  const openAdd  = () => { setForm(emptyForm()); setEditId(null); setModal('add') }
-  const openEdit = row => {
+  const openAdd  = () => { setPrivateContact(null); setForm(emptyForm()); setEditId(null); setModal('add') }
+  const openEdit = async row => {
+    let contact
+    try { contact=await getApprovedDraftContact(row.id) } catch(e) { toast.error('Could not load private profile details: '+e.message); return }
+    setPrivateContact(contact)
     setForm({
       name: row.name, university: row.university, city: row.city, gender: row.gender || '',
       rank: row.appointmentRole || row.rank || row.role || '', appointmentCategory: row.appointmentCategory || (LEGACY_ROLES.includes(row.rank || row.role) ? 'legacy' : categoryForRole(row.rank || row.role)), status: row.status, students: row.students || 0, points: row.points || 0,
-      imageUrl: row.imageUrl || '', cnic: row.cnic || '',
-      email: row.email || '', phone: row.phone || '',
-      ambCode: row.ambCode || '',
+      imageUrl: row.imageUrl || '', cnic: contact?.cnic ?? row.cnic ?? '',
+      email: contact?.email ?? row.email ?? '', phone: contact?.phone ?? row.phone ?? '',
+      ambCode: row.ambCode || '', appointmentDate: (row.appointmentDate || '').toString().slice(0,10),
       degreeProgram: row.degreeProgram || '', semester: row.semester || '',
       socialLinks: {
         linkedin: row.socialLinks?.linkedin || '', instagram: row.socialLinks?.instagram || '',
@@ -280,7 +285,13 @@ export default function AdminAmbassadors() {
         }
       } else {
         delete payload.cardImageUrl
+        const contact = {email:payload.email,phone:payload.phone,cnic:payload.cnic}
+        if(privateContact){
+          await updateApprovedDraftContact(privateContact.id,editId,contact)
+          delete payload.email; delete payload.phone; delete payload.cnic
+        }
         await ambassadorsService.update(editId, payload)
+        Object.assign(payload,contact)
         if (payload.email) {
           const becameInactive = payload.status === 'Inactive' && editOriginal?.status !== 'Inactive'
           const pointsChanged = Number(payload.points) !== Number(editOriginal?.points || 0)
@@ -475,6 +486,7 @@ export default function AdminAmbassadors() {
               <FormField label="Semester">
                 <select className={inputCls} value={form.semester} onChange={set('semester')}>
                   <option value="">Select Semester</option>
+                  {form.semester&&!SEMESTER_OPTIONS.includes(form.semester)&&<option>{form.semester}</option>}
                   {SEMESTER_OPTIONS.map(s => <option key={s}>{s}</option>)}
                 </select>
               </FormField>
@@ -505,6 +517,9 @@ export default function AdminAmbassadors() {
               </FormField>
             </div>
             <div className="grid grid-cols-2 gap-4">
+              <FormField label="Appointment date">
+                <input type="date" className={inputCls} value={form.appointmentDate} onChange={set('appointmentDate')} />
+              </FormField>
               <FormField label="Status">
                 <select className={inputCls} value={form.status} onChange={set('status')}>
                   <option>Active</option><option>Inactive</option>
@@ -542,7 +557,7 @@ export default function AdminAmbassadors() {
                 </div>
               </div>
             </FormField>
-            <FormField label="CNIC (used to verify identity before Card/Letter download — never shown publicly)">
+            <FormField label="CNIC (administrative record; not displayed on public profile)">
               <input className={inputCls} value={form.cnic} onChange={set('cnic')} placeholder="12345-1234567-1" />
             </FormField>
             <div className="flex gap-3 pt-2">

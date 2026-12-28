@@ -907,6 +907,7 @@ export const certificatesService = {
 export const ambassadorsService = {
   getAll: () => getAll(COLS.ambassadors, orderBy('createdAt', 'desc')).then(applyManualOrder),
   getActive: () => getAll(COLS.ambassadors, where('status', '==', 'Active')).then(applyManualOrder),
+  listenActive: (cb, onError) => onSnapshot(query(col(COLS.ambassadors), where('status','==','Active')), snap => cb(applyManualOrder(snap.docs.map(d => ({id:d.id,...d.data()})))), onError),
   // Top N by referred-student count — used by the dashboard's "Top
   // Ambassadors" table instead of listening to the whole collection just
   // to show 5 rows.

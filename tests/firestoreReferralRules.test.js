@@ -189,3 +189,18 @@ test('private ambassador credentials are readable only by active owner and admin
   await assertSucceeds(updateDoc(ref(editor(),'ambassadors/private-test'),{status:'Inactive'}))
   await assertFails(getDoc(ref(owner,credential)))
 })
+
+
+test('other-platform disclosure is accepted for admin review, never automatic rejection', async () => {
+  const applicant = {role:'A', fullName:'Demo Applicant', gender:'Female', city:'Islamabad', universityId:'uni', universityName:'Demo University', universityOther:'', department:'Pharmacy', semester:'3', whatsapp:'03000000000', email:'demo@example.test', consentWhatsapp:true, volunteerAgreement:true, accuracyDeclaration:true, status:'received', otherPlatform:'yes', declaration:false, plan:'Campus plan', photoDataUrl:'data:image/jpeg;base64,AAAA'}
+  await assertSucceeds(setDoc(ref(anon(),'ambApplications/disclosed-name'),{...applicant,otherPlatformName:'Demo Organisation'}))
+  await assertSucceeds(setDoc(ref(anon(),'ambApplications/disclosed-unnamed'),applicant))
+  await assertFails(setDoc(ref(anon(),'ambApplications/auto-rejected'),{...applicant,status:'rejected_other_platform'}))
+  await assertFails(setDoc(ref(anon(),'ambApplications/approved-by-applicant'),{...applicant,status:'approved'}))
+  await assertFails(setDoc(ref(anon(),'ambApplications/invalid-name'),{...applicant,otherPlatformName:'x'.repeat(201)}))
+  await assertSucceeds(setDoc(ref(anon(),'ambApplications/non-leadership-affiliation'),{...applicant,role:'D',otherPlatformName:'Demo Organisation'}))
+  await assertFails(getDoc(ref(anon(),'ambApplications/disclosed-name')))
+  await assertSucceeds(getDoc(ref(editor(),'ambApplications/disclosed-name')))
+  await assertFails(updateDoc(ref(anon(),'ambApplications/disclosed-name'),{status:'approved'}))
+  await assertSucceeds(updateDoc(ref(editor(),'ambApplications/disclosed-name'),{status:'verified'}))
+})

@@ -102,6 +102,7 @@ export default function AdminAmbassadorDrafts({ canWrite }) {
               {value.details.photoDataUrl&&<img src={value.details.photoDataUrl} alt="" loading="lazy" className="w-11 h-11 rounded-lg object-cover"/>}
               <div className="flex-1 min-w-0">
                 <strong className="block break-words">{value.details.fullName||'Application unavailable'}</strong>
+                {row.application?.otherPlatform === 'yes' && <p className="text-xs font-semibold text-amber-800 bg-amber-50 rounded p-1 mt-1">Other platform: {row.application.otherPlatformName?.trim() || 'Name not provided'} · Admin review</p>}
                 <p className="text-xs text-gray-500 break-words">{value.details.universityName||value.details.universityOther} · {value.details.department} · {value.details.email}</p>
                 <p className="text-xs font-medium text-gray-600">{row.status}{!consent&&row.status==='Draft'?' · Public display consent needed':''}{row.status==='Active'?' · '+(row.appointedRole||value.role||'Approved'):''}</p>
               </div>

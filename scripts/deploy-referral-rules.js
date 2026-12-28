@@ -12,9 +12,9 @@ const PROJECT = 'medwebadmin'
 // Reviewed original master c1e133b46809c6c2f272514892569e05c8fb179d.
 const BASE_COMMIT = 'c1e133b46809c6c2f272514892569e05c8fb179d'
 const REVIEWED_BASE = '4f1407c5fb587ba0056327a25f5a98c5df41a23e30f1a19a39dbd6d4de6754a3'
-// Exact prior master rules verified live by successful production run 52105497770.
-// Commit fdb6cb12bec190e85b7f20c901b574f806c5c2cd; any other live fingerprint still stops deployment.
-const REVIEWED_LIVE_BASE = 'd2b35e51df55237621dce95e46a3ffa675cd2dad1769cd576ebeae89e95df7e1'
+// Exact prior master rules verified live by successful production run 52147285580.
+// Commit ecf1815f1a56e48099306f50e930b125113d8c66; any other live fingerprint stops deployment.
+const REVIEWED_LIVE_BASE = '234ee5ae3407258273bd332cdbe4ce0b21de8a239adcf65c7741eaa38e2f35e0'
 export const hashRules = text => createHash('sha256').update(text.replace(/\r\n/g, '\n').trim()).digest('hex')
 
 function fingerprint(ruleset) {

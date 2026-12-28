@@ -18,7 +18,8 @@ export async function stageApplication(id) {
   const ref = doc(drafts, id)
   return runTransaction(db, async tx => {
     const [app, draft] = await Promise.all([tx.get(doc(apps, id)), tx.get(ref)])
-    if (!app.exists() || !eligible(app.data())) throw new Error('Application is not eligible for a draft.')
+    if (!app.exists() || (!eligible(app.data()) && app.data().status !== 'rejected_other_platform')) throw new Error('Application is not eligible for a draft.')
+    if (app.data().status === 'rejected_other_platform') tx.update(doc(apps,id), { status:'received', updatedAt:serverTimestamp() })
     if (draft.exists()) return false
     tx.set(ref, { status: 'Draft', profileId: crypto.randomUUID(), createdAt: serverTimestamp() })
     return true
@@ -101,10 +102,24 @@ export async function activateDraft(id, expectedAppointment) {
 
 // Admin-only lookup: do not expose an application email on the public profile.
 // The approved draft retains the address needed for a later manual invitation.
-export async function getApprovedDraftLoginEmail(profileId) {
+export async function getApprovedDraftContact(profileId) {
   const snap = await getDocs(query(drafts, where('profileId','==',profileId)))
   const approved = snap.docs.filter(d=>d.data().status === 'Active')
   if (approved.length > 1) throw new Error('More than one approved draft matches this profile.')
-  const record = approved[0]?.data()
-  return normal(record?.loginEmail || record?.appointment?.details?.email)
+  if (!approved.length) return null
+  const d = approved[0], record = d.data()
+  const a = await getDoc(doc(apps,d.id))
+  return { id:d.id, email:normal(record.loginEmail || record.appointment?.details?.email || a.data()?.email),
+    phone:record.contactPhone ?? record.appointment?.details?.whatsapp ?? a.data()?.whatsapp ?? '',
+    cnic:record.contactCnic ?? '' }
+}
+export async function getApprovedDraftLoginEmail(profileId) {
+  return (await getApprovedDraftContact(profileId))?.email || ''
+}
+export async function updateApprovedDraftContact(draftId, profileId, contact) {
+  return runTransaction(db, async tx=>{
+    const r=doc(drafts,draftId), d=await tx.get(r)
+    if(!d.exists()||d.data().status!=='Active'||d.data().profileId!==profileId)throw new Error('Approved draft changed. Reopen the editor.')
+    tx.update(r,{loginEmail:normal(contact.email),contactPhone:contact.phone||'',contactCnic:contact.cnic||'',updatedAt:serverTimestamp()})
+  })
 }

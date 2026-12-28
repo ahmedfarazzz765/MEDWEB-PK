@@ -366,7 +366,7 @@ service cloud.firestore {
         'campusNote', 'department', 'semester', 'whatsapp', 'email',
         'consentWhatsapp', 'volunteerAgreement', 'accuracyDeclaration', 'displayConsent',
         'status', 'createdAt', 'updatedAt',
-        'otherPlatform', 'declaration', 'plan', 'fallbackGeneral', 'photoDataUrl',
+        'otherPlatform', 'otherPlatformName', 'declaration', 'plan', 'fallbackGeneral', 'photoDataUrl',
         'recordsExperience', 'experience', 'reachEstimate',
         'ambassadorType', 'activitiesInterest', 'weeklyHours',
         'mediaRoleType', 'portfolioLink', 'tools',
@@ -391,23 +391,19 @@ service cloud.firestore {
         && d.consentWhatsapp == true
         && d.volunteerAgreement == true
         && d.accuracyDeclaration == true
-        && d.status in ['received', 'rejected_other_platform']
+        && d.status == 'received'
+        && d.get('otherPlatform', '') in ['', 'yes', 'no']
+        && d.get('otherPlatformName', '') is string
+        && d.get('otherPlatformName', '').size() <= 200
+        && (d.get('otherPlatformName', '') == '' || d.get('otherPlatform', '') == 'yes')
         && (
-          d.role in ['A', 'B', 'C']
-            ? (
-              d.otherPlatform in ['yes', 'no']
-              && (
-                d.otherPlatform == 'yes'
-                  ? d.status == 'rejected_other_platform'
-                  : (
-                    d.status == 'received'
-                    && d.declaration == true
-                    && d.plan is string && d.plan.size() > 0 && d.plan.size() <= 700
-                    && d.photoDataUrl is string && d.photoDataUrl.size() > 0 && d.photoDataUrl.size() <= 250000
-                  )
-              )
-            )
-            : d.status == 'received'
+          !(d.role in ['A', 'B', 'C'])
+          || (
+            d.otherPlatform in ['yes', 'no']
+            && (d.otherPlatform == 'yes' || d.declaration == true)
+            && d.plan is string && d.plan.size() > 0 && d.plan.size() <= 700
+            && d.photoDataUrl is string && d.photoDataUrl.size() > 0 && d.photoDataUrl.size() <= 250000
+          )
         );
     }
     match /ambApplications/{id} {
