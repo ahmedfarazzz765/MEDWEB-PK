@@ -1,4 +1,5 @@
 import AdminAmbassadorDrafts from './AdminAmbassadorDrafts'
+import AmbassadorMailComposer from '../components/AmbassadorMailComposer'
 import { useState, useEffect } from 'react'
 import { Megaphone, Users, Trophy, MapPin, Star, Linkedin, Instagram, Facebook, MessageCircle, Mail } from 'lucide-react'
 import StatCard    from '../components/StatCard'
@@ -139,6 +140,7 @@ export default function AdminAmbassadors() {
   const { canWrite } = useAdminPermissions()
   const toast = useToast()
   const confirmDialog = useConfirm()
+  const [section, setSection] = useState('directory')
   const [data,    setData]    = useState([])
   const [loading, setLoading] = useState(true)
   const [modal,   setModal]   = useState(false)
@@ -341,9 +343,31 @@ export default function AdminAmbassadors() {
   const referred = data.reduce((acc, a) => acc + (a.students || 0), 0)
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-3 sm:p-6 space-y-5">
       {loginFor && <AmbassadorLoginDetails row={data.find(r => r.id === loginFor.id) || loginFor} canWrite={canWrite} onClose={() => setLoginFor(null)} />}
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-2xl font-black admin-text">Ambassador management</h2><p className="text-sm admin-text-secondary mt-1">Manage members, approvals, communication and programme settings.</p></div>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard icon={Megaphone} label="Total"    value={loading ? '…' : data.length} color="#1655c3" bg="#eff6ff" />
+        <StatCard icon={Users}     label="Active"   value={loading ? '…' : active}      color="#64ac37" bg="#f0fdf4" />
+        <StatCard icon={MapPin}    label="Cities"   value={loading ? '…' : cities}      color="#1655c3" bg="#eff6ff" />
+        <StatCard icon={Trophy}    label="Referred" value={loading ? '…' : referred}    color="#64ac37" bg="#f0fdf4" />
+      </div>
+
+      <nav aria-label="Ambassador management sections" className="flex flex-wrap gap-2 border-b admin-border pb-3">
+        {[['directory','Ambassadors'],['drafts','Approval drafts'],['mail','Custom email'],['settings','Settings'],['order','Public display']].filter(([id])=>id!=='mail'||canWrite).map(([id,label])=><button type="button" key={id} onClick={()=>setSection(id)} aria-current={section===id?'page':undefined} className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${section===id?'bg-[#1655c3] text-white':'admin-text bg-[var(--admin-bg)] border admin-border'}`}>{label}</button>)}
+      </nav>
+      <div hidden={section!=='directory'}>
+      <DataTable title="All Ambassadors" columns={columns} data={data} searchKey="name" emptyMessage="No ambassadors yet — click Add Ambassador to create one"
+        actions={canWrite && <AdminButton size="sm" onClick={openAdd}>+ Add Ambassador</AdminButton>}
+      />
+
+      </div>
+      <div hidden={section!=='drafts'}><AdminAmbassadorDrafts canWrite={canWrite}/></div>
+      {canWrite && <div hidden={section!=='mail'}><AmbassadorMailComposer profiles={data} canWrite={canWrite}/></div>}
+      <div hidden={section!=='settings'} className="space-y-4">
       {/* Referral Rank Thresholds */}
       <div className="glass-solid p-5">
         <div className="flex items-center justify-between mb-3">
@@ -406,18 +430,14 @@ export default function AdminAmbassadors() {
         <button onClick={migrate} disabled={migrationBusy} className="rounded-lg bg-[#1655c3] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{migrationBusy?'Moving…':'Move existing credentials to private storage'}</button>
       </div>}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={Megaphone} label="Total"    value={loading ? '…' : data.length} color="#1655c3" bg="#eff6ff" />
-        <StatCard icon={Users}     label="Active"   value={loading ? '…' : active}      color="#64ac37" bg="#f0fdf4" />
-        <StatCard icon={MapPin}    label="Cities"   value={loading ? '…' : cities}      color="#1655c3" bg="#eff6ff" />
-        <StatCard icon={Trophy}    label="Referred" value={loading ? '…' : referred}    color="#64ac37" bg="#f0fdf4" />
       </div>
-
+      <div hidden={section!=='order'} className="space-y-4">
       <div className="glass-solid p-5">
         <h3 className="font-bold text-[#1a1a1a] text-sm mb-4">Rank Distribution</h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
           {RANK_OPTIONS.map(rank => {
             const count = data.filter(a => displayAppointmentRole(a) === rank).length
+            if (!count) return null
             const color=rankColors[rank]||'#1655c3'
             return (
               <div key={rank} className="rounded-2xl p-4 text-center border" style={{ background: rankBg[rank]||'#eff6ff', borderColor: color+'33' }}>
@@ -451,11 +471,7 @@ export default function AdminAmbassadors() {
         </div>
       )}
 
-      <AdminAmbassadorDrafts canWrite={canWrite} />
-      <DataTable title="All Ambassadors" columns={columns} data={data} searchKey="name" emptyMessage="No ambassadors yet — click Add Ambassador to create one"
-        actions={canWrite && <AdminButton size="sm" onClick={openAdd}>+ Add Ambassador</AdminButton>}
-      />
-
+      </div>
       {modal && (
         <Modal title={modal === 'add' ? 'Add Ambassador' : 'Edit Ambassador'} onClose={closeModal} wide>
           <div className="space-y-4">
