@@ -98,6 +98,12 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow write: if canWrite();
     }
+    // Private ambassador email campaign reservations and delivery status.
+    match /ambassadorEmailLog/{id} {
+      allow read: if isAdmin();
+      allow create, update: if canWrite();
+      allow delete: if false;
+    }
     match /courseCollaboratorEmails/{id} {
       allow read: if isAdmin();
       allow write: if canWrite();
