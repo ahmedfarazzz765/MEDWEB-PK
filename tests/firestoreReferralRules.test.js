@@ -204,3 +204,17 @@ test('other-platform disclosure is accepted for admin review, never automatic re
   await assertFails(updateDoc(ref(anon(),'ambApplications/disclosed-name'),{status:'approved'}))
   await assertSucceeds(updateDoc(ref(editor(),'ambApplications/disclosed-name'),{status:'verified'}))
 })
+
+
+test('ambassador mail campaign records are private and only editors can write', async () => {
+  const path = 'ambassadorEmailLog/welcome-test';
+  const record = { campaign: 'unit-test', status: 'sending', recipientName: 'Example' };
+  await assertFails(setDoc(ref(anon(), path), record));
+  await assertFails(setDoc(ref(viewer(), path), record));
+  await assertSucceeds(setDoc(ref(editor(), path), record));
+  await assertFails(getDoc(ref(anon(), path)));
+  await assertFails(getDoc(ref(partner(), path)));
+  await assertSucceeds(getDoc(ref(viewer(), path)));
+  await assertSucceeds(updateDoc(ref(editor(), path), { status: 'accepted' }));
+  await assertFails(updateDoc(ref(viewer(), path), { status: 'accepted' }));
+});
