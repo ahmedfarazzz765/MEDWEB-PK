@@ -23,20 +23,22 @@ import { effectiveUniversityId, effectiveUniversityLabel } from '../../lib/unive
 // "leadership posts" that go through the gate checklist + ballot-minting
 // transaction; D-G are simple review/approve.
 const LEADERSHIP_POOL = { A: 'leadership', B: 'gs', C: 'dept' }
-const STATUSES = ['received', 'verified', 'approved', 'rejected', 'rejected_other_platform', 'blacklisted']
+const STATUSES = ['received', 'verified', 'approved', 'rejected', 'blacklisted']
+const reviewStatus = row => row.status === 'rejected_other_platform' ? 'received' : row.status
+const hasOtherPlatform = row => row.otherPlatform === 'yes' || row.status === 'rejected_other_platform'
+const affiliationLabel = row => row.otherPlatformName?.trim() || 'Name not provided'
 const STATUS_STYLES = {
   received: 'bg-gray-100 text-gray-600',
   verified: 'bg-blue-50 text-blue-600',
   approved: 'bg-green-50 text-green-600',
   rejected: 'bg-red-50 text-red-500',
-  rejected_other_platform: 'bg-red-50 text-red-500',
   blacklisted: 'bg-black text-white',
 }
 
 const GATE_ITEMS = [
   { key: 'eligibleSemester', label: 'Eligible semester' },
   { key: 'detailsComplete', label: 'Details complete and plausible' },
-  { key: 'notAmbassadorElsewhere', label: 'Not an ambassador elsewhere (declaration checked)' },
+  { key: 'notAmbassadorElsewhere', label: 'Other-platform affiliation / declaration reviewed (admin decision)' },
   { key: 'joinedWhatsapp', label: 'Joined a MEDWEB WhatsApp group' },
   { key: 'planAcceptable', label: 'Plan acceptable' },
   { key: 'noViolation', label: 'No earlier violation' },
@@ -120,20 +122,20 @@ export default function AdminAmbApplications() {
     ...r,
     _effUniId: effectiveUniversityId(r, uniMap),
     _effUniLabel: effectiveUniversityLabel(r, uniMap, allUniversities),
-    _search: [r.fullName, r.email, r.whatsapp, r.candidateId, r.roleTitle].filter(Boolean).join(' '),
+    _search: [r.fullName, r.email, r.whatsapp, r.candidateId, r.roleTitle, r.otherPlatformName].filter(Boolean).join(' '),
   })), [rows, uniMap, allUniversities])
 
   const filtered = enriched.filter(r =>
     (roleFilter === 'All' || r.role === roleFilter) &&
     (uniFilter === 'All' || r._effUniId === uniFilter) &&
     (deptFilter === 'All' || r.department === deptFilter) &&
-    (statusFilter === 'All' || r.status === statusFilter)
+    (statusFilter === 'All' || (statusFilter === 'other_platform' ? hasOtherPlatform(r) : reviewStatus(r) === statusFilter))
   )
 
   const counts = useMemo(() => {
     const c = { total: rows.length, received: 0, approved: 0, rejected: 0 }
     rows.forEach(r => {
-      if (r.status === 'received') c.received++
+      if (reviewStatus(r) === 'received') c.received++
       else if (r.status === 'approved') c.approved++
       else if (r.status?.startsWith('rejected') || r.status === 'blacklisted') c.rejected++
     })
@@ -147,6 +149,7 @@ export default function AdminAmbApplications() {
     setBusyId(detailRow.id)
     try {
       const { id, _effUniId, _effUniLabel, _search, ...rest } = editValues
+      if (rest.status === 'rejected_other_platform') rest.status = 'received'
       await ambApplicationsService.update(detailRow.id, rest)
       activityLogService.log('amb_application_edited', { applicationId: detailRow.id })
       toast.success('Application updated.')
@@ -264,11 +267,11 @@ export default function AdminAmbApplications() {
     try {
       const header = [
         'ID', 'Name', 'Role', 'Status', 'University', 'Department', 'Semester', 'City',
-        'WhatsApp', 'Email', 'Candidate ID', 'Gender', 'Created At',
+        'WhatsApp', 'Email', 'Candidate ID', 'Gender', 'Created At', 'Other platform', 'Platform name',
       ]
       downloadCsv('ambassador_applications.csv', header, filtered.map(r => [
-        r.id, r.fullName, r.roleTitle || r.role, r.status, r._effUniLabel, r.department, r.semester, r.city,
-        r.whatsapp, r.email, r.candidateId || '', r.gender, r.createdAt?.toDate ? r.createdAt.toDate().toISOString() : '',
+        r.id, r.fullName, r.roleTitle || r.role, reviewStatus(r), r._effUniLabel, r.department, r.semester, r.city,
+        r.whatsapp, r.email, r.candidateId || '', r.gender, r.createdAt?.toDate ? r.createdAt.toDate().toISOString() : '', hasOtherPlatform(r) ? 'Yes' : r.otherPlatform === 'no' ? 'No' : 'Not recorded', r.otherPlatformName || '',
       ]))
     } finally { setExporting(false) }
   }
@@ -278,15 +281,18 @@ export default function AdminAmbApplications() {
     { key: 'role', label: 'Role', render: (v, row) => <span className="text-xs font-bold text-[#1655c3]">{row.roleTitle || v}</span> },
     { key: '_effUniLabel', label: 'University', render: v => <span className="text-gray-600 text-sm">{v}</span> },
     { key: 'department', label: 'Department', render: v => <span className="text-gray-500 text-xs">{v}</span> },
-    { key: 'status', label: 'Status', render: v => (
-      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${STATUS_STYLES[v] || 'bg-gray-100 text-gray-500'}`}>{v}</span>
+    { key: 'status', label: 'Status', render: (v,row) => (
+      <div className="space-y-1">
+        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${STATUS_STYLES[reviewStatus(row)] || 'bg-gray-100 text-gray-500'}`}>{reviewStatus(row)}</span>
+        {hasOtherPlatform(row) && <div className="text-xs text-amber-800 font-semibold bg-amber-50 rounded-md px-2 py-1 break-words">Other platform · {affiliationLabel(row)}</div>}
+      </div>
     )},
     { key: 'actions', label: 'Actions', render: (v, row) => (
       <div className="flex items-center gap-1.5">
         <button onClick={() => openDetail(row)} className="p-1.5 rounded-lg hover:bg-blue-50 text-[#1655c3]" title="View / edit">
           <Eye size={13} />
         </button>
-        {canWrite && row.status === 'received' && (
+        {canWrite && reviewStatus(row) === 'received' && (
           <button onClick={() => markVerified(row)} disabled={busyId === row.id} className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-500 disabled:opacity-40" title="Mark verified">
             <ShieldCheck size={13} />
           </button>
@@ -301,7 +307,7 @@ export default function AdminAmbApplications() {
             <Trash2 size={13} />
           </button>
         )}
-        {canWrite && !['approved', 'rejected', 'rejected_other_platform', 'blacklisted'].includes(row.status) && (
+        {canWrite && !['approved', 'rejected', 'blacklisted'].includes(reviewStatus(row)) && (
           <>
             {LEADERSHIP_POOL[row.role] ? (
               <button onClick={() => openGate(row)} className="p-1.5 rounded-lg hover:bg-green-50 text-green-600" title="Gate checklist / stage draft">
@@ -369,6 +375,7 @@ export default function AdminAmbApplications() {
         </select>
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`${inputCls} w-auto`}>
           <option value="All">All statuses</option>
+          <option value="other_platform">Other platform disclosed</option>
           {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <AdminButton variant="ghost" size="sm" onClick={exportCsv} disabled={!filtered.length || exporting} className="ml-auto">
@@ -382,6 +389,7 @@ export default function AdminAmbApplications() {
       {detailRow && (
         <Modal title={`Application — ${detailRow.fullName}`} onClose={closeDetail} wide>
           <div className="space-y-3">
+            {hasOtherPlatform(detailRow) && <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900"><strong>Other platform disclosed:</strong> {affiliationLabel(detailRow)}. Admin decides whether to approve or reject. {detailRow.status === 'rejected_other_platform' && 'Previously auto-rejected; now pending manual review. Reopen to record received status.'}</div>}
             {!editMode ? (
               <>
                 {detailRow.photoDataUrl && (
@@ -405,7 +413,7 @@ export default function AdminAmbApplications() {
               </>
             ) : (
               <>
-                <FormField label="Status"><select className={inputCls} value={editValues.status || ''} onChange={e => setEditValues(p => ({ ...p, status: e.target.value }))}>{STATUSES.map(x => <option key={x} value={x}>{x}</option>)}</select></FormField>
+                <FormField label="Status"><select className={inputCls} value={reviewStatus(editValues) || ''} onChange={e => setEditValues(p => ({ ...p, status: e.target.value }))}>{STATUSES.map(x => <option key={x} value={x}>{x}</option>)}</select></FormField>
                 <FormField label="Gender"><select className={inputCls} value={editValues.gender || ''} onChange={e => setEditValues(p => ({ ...p, gender: e.target.value }))}><option>Female</option><option>Male</option></select></FormField>
                 <FormField label="Full name"><input className={inputCls} value={editValues.fullName || ''} onChange={e => setEditValues(p => ({ ...p, fullName: e.target.value }))} /></FormField>
                 <FormField label="City"><input className={inputCls} value={editValues.city || ''} onChange={e => setEditValues(p => ({ ...p, city: e.target.value }))} /></FormField>
@@ -437,6 +445,7 @@ export default function AdminAmbApplications() {
         <Modal title={`Gate checklist — ${gateRow.fullName}`} onClose={() => setGateRow(null)}>
           <div className="space-y-4">
             <p className="text-sm text-gray-500">All items must be ticked before this candidate can be staged as a draft.</p>
+            {hasOtherPlatform(gateRow) && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Other platform: {affiliationLabel(gateRow)}. This is a disclosure, not an automatic rejection. Review the affiliation and any missing details before staging.</p>}
             {GATE_ITEMS.map(g => (
               <label key={g.key} className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
                 <input
