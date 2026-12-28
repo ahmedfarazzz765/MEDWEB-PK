@@ -18,7 +18,8 @@ export async function stageApplication(id) {
   const ref = doc(drafts, id)
   return runTransaction(db, async tx => {
     const [app, draft] = await Promise.all([tx.get(doc(apps, id)), tx.get(ref)])
-    if (!app.exists() || !eligible(app.data())) throw new Error('Application is not eligible for a draft.')
+    if (!app.exists() || (!eligible(app.data()) && app.data().status !== 'rejected_other_platform')) throw new Error('Application is not eligible for a draft.')
+    if (app.data().status === 'rejected_other_platform') tx.update(doc(apps,id), { status:'received', updatedAt:serverTimestamp() })
     if (draft.exists()) return false
     tx.set(ref, { status: 'Draft', profileId: crypto.randomUUID(), createdAt: serverTimestamp() })
     return true
