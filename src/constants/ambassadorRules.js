@@ -7,13 +7,13 @@ export const AMB_COMMON_RULES = [
   'Every post is an unpaid, volunteer position. You must accept the volunteer agreement and code of conduct when you submit.',
   'You must join at least one of the MEDWEB WhatsApp groups before applying. If you have not joined, your application will be rejected.',
   'One application per person (checked by email and WhatsApp number). Duplicate or fake applications are rejected.',
+  'Disclose any current ambassador, representative or office-bearer role with another platform or organisation. This does not automatically disqualify you; MEDWEB admin will review the application.',
   'All information must be true and accurate. False information leads to cancellation of your application and you may be barred from future MEDWEB programmes.',
   'There are no interviews. Your post is decided only by the method written for that post below.',
   'You may add an optional second-choice role in the form. Your name and photo are shown publicly only if you give consent.',
 ]
 
 const LEADERSHIP_EXTRA = [
-  'You must NOT currently hold an ambassador, representative or office-bearer post with any other platform or organisation. If you do, your application cannot proceed; if this is found false later, your candidacy is cancelled.',
   'A clear, formal photo is required for review and, with your consent, your ambassador profile.',
   'You must write a short plan (max 700 characters) about what you will do for MEDWEB on your campus.',
   'MEDWEB reviews eligibility, application details, declarations, WhatsApp membership, plans and prior violations before final admin approval.',
