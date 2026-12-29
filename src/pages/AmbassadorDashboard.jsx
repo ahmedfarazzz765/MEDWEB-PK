@@ -6,6 +6,7 @@ import {
   Linkedin, MessageCircle as WhatsAppIcon, Instagram, Phone, Mail, Globe, Megaphone,
 } from 'lucide-react'
 import { webinarsService, ambassadorRanksService } from '../firebase/services'
+import { isCardIssued, isLetterIssued } from '../lib/ambassadorDocuments'
 import { displayAppointmentRole } from '../lib/ambassadorAppointments'
 import { computeAmbassadorRank, DEFAULT_RANK_THRESHOLDS } from '../lib/ambassadorRank'
 import { useSiteSettings } from '../hooks/useSiteSettings'
@@ -61,8 +62,15 @@ function EmptyReferralsIllustration() {
 
 export default function AmbassadorDashboard() {
   const ambassador = useAmbassador()
+  return <AmbassadorDashboardView ambassador={ambassador} />
+}
+
+// Shared student dashboard content. Admin preview uses the same data and
+// layout, but never changes the authenticated user or performs student actions.
+export function AmbassadorDashboardView({ ambassador, preview = false }) {
   const [thresholds, setThresholds] = useState(DEFAULT_RANK_THRESHOLDS)
   const [registrations, setRegistrations] = useState([])
+  const [referralError, setReferralError] = useState(false)
   const [webinars, setWebinars] = useState([])
   const [selectedWebinar, setSelectedWebinar] = useState('')
   const [copied, setCopied] = useState(false)
@@ -77,8 +85,12 @@ export default function AmbassadorDashboard() {
   }, [])
 
   useEffect(() => {
+    setRegistrations([])
+    setReferralError(false)
     if (!ambassador?.authUid) return
-    webinarsService.getRegistrationsByReferrerUid(ambassador.authUid).then(setRegistrations).catch(() => {})
+    let canceled = false
+    webinarsService.getRegistrationsByReferrerUid(ambassador.authUid).then(rows => { if (!canceled) setRegistrations(rows) }).catch(() => { if (!canceled) setReferralError(true) })
+    return () => { canceled = true }
   }, [ambassador?.authUid])
 
   if (ambassador === undefined) {
@@ -106,7 +118,7 @@ export default function AmbassadorDashboard() {
     : ''
 
   const handleCopy = () => {
-    if (!referralLink) return
+    if (preview || !referralLink) return
     navigator.clipboard?.writeText(referralLink)
     setCopied(true)
     setTimeout(() => setCopied(false), 1800)
@@ -116,13 +128,12 @@ export default function AmbassadorDashboard() {
   const whatsappShare = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`
   const linkedinShare = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(referralLink)}`
   const handleInstagramShare = () => {
-    if (!referralLink) return
+    if (preview || !referralLink) return
     navigator.clipboard?.writeText(referralLink)
     alert('Link copied! Instagram doesn\'t support direct link-sharing — paste it into your bio or a story.')
   }
 
-  return (
-    <AmbassadorLayout active="dashboard" ambassador={ambassador}>
+  const content = (
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 
         {/* 1. Profile banner */}
@@ -164,14 +175,14 @@ export default function AmbassadorDashboard() {
         {/* 2. Stat row — icons/colors/order match the reference design */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard icon={Users} label="Total Points" value={points.toLocaleString()} accent={{ bg: '#e6f7ec', color: '#2f9e58' }} />
-          <StatCard icon={Star} label="This Month" value={pointsThisMonth.toLocaleString()} accent={{ bg: '#eff6ff', color: '#1655c3' }} />
+          <StatCard icon={Star} label="This Month" value={referralError ? '—' : pointsThisMonth.toLocaleString()} accent={{ bg: '#eff6ff', color: '#1655c3' }} />
           <StatCard icon={Trophy}
             label={nextRank ? `Points to Reach ${nextRank}` : 'Referral Rank Achieved 🎉'}
             value={nextRank ? pointsToNext.toLocaleString() : '🏆'}
             accent={{ bg: '#fff8e6', color: '#d97706' }}
             progressPct={nextRank ? progressPct : undefined}
           />
-          <StatCard icon={Target} label="Successful Referrals" value={registrations.length.toLocaleString()} accent={{ bg: '#f5f0ff', color: '#7c3aed' }} />
+          <StatCard icon={Target} label="Successful Referrals" value={referralError ? '—' : registrations.length.toLocaleString()} accent={{ bg: '#f5f0ff', color: '#7c3aed' }} />
         </div>
         {nextRank && (
           <p className="text-xs text-gray-500 -mt-2 px-1">
@@ -179,9 +190,9 @@ export default function AmbassadorDashboard() {
           </p>
         )}
 
-        <CourseReferralPanel partner={ambassador} />
+        <CourseReferralPanel partner={ambassador} preview={preview} />
         <section className="bg-white rounded-2xl p-5 flex flex-wrap gap-3 items-center"><h2 className="font-bold">Your ambassador documents</h2>
-          <Link to="/ambassador/card" className="text-blue-700 font-semibold text-sm">Open private card and appointment letter</Link>
+          {preview ? <p className="text-sm text-gray-600">ID card: {isCardIssued(ambassador) ? 'Issued' : 'Pending'} · Appointment letter: {isLetterIssued(ambassador) ? 'Issued' : 'Pending'}</p> : <Link to="/ambassador/card" className="text-blue-700 font-semibold text-sm">Open private card and appointment letter</Link>}
         </section>
         {/* 3. Referral Link card */}
         <div className="rounded-2xl p-6 sm:p-8 relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #eafbe4, #f2fff6)' }}>
@@ -201,7 +212,7 @@ export default function AmbassadorDashboard() {
                   <option value="">Select a webinar…</option>
                   {webinars.map(w => <option key={w.id} value={w.id}>{w.topic || w.title}</option>)}
                 </select>
-                <button onClick={handleCopy} disabled={!referralLink}
+                <button onClick={handleCopy} disabled={preview || !referralLink}
                   className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#0B1220] hover:bg-[#123f8f] disabled:opacity-40 transition-colors whitespace-nowrap">
                   {copied ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy Link</>}
                 </button>
@@ -220,17 +231,17 @@ export default function AmbassadorDashboard() {
             <div className="relative w-40 h-32 mx-auto hidden sm:block shrink-0">
               <Megaphone size={72} className="text-[#0B1220] opacity-90 absolute left-2 top-4 -rotate-12" />
               <span className="absolute -top-1 right-4 text-xs italic text-[#1655c3]" style={{ fontFamily: "'Dancing Script', cursive" }}>Share &amp; Earn!</span>
-              <a href={referralLink ? whatsappShare : undefined} target="_blank" rel="noopener noreferrer"
-                onClick={e => { if (!referralLink) e.preventDefault() }}
+              <a href={!preview && referralLink ? whatsappShare : undefined} target="_blank" rel="noopener noreferrer"
+                onClick={e => { if (preview || !referralLink) e.preventDefault() }}
                 className={`absolute top-2 right-0 w-9 h-9 rounded-full flex items-center justify-center shadow-md transition-transform hover:scale-105 ${referralLink ? 'bg-[#25D366] text-white' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
                 <WhatsAppIcon size={17} />
               </a>
-              <a href={referralLink ? linkedinShare : undefined} target="_blank" rel="noopener noreferrer"
-                onClick={e => { if (!referralLink) e.preventDefault() }}
+              <a href={!preview && referralLink ? linkedinShare : undefined} target="_blank" rel="noopener noreferrer"
+                onClick={e => { if (preview || !referralLink) e.preventDefault() }}
                 className={`absolute bottom-6 right-6 w-9 h-9 rounded-full flex items-center justify-center shadow-md transition-transform hover:scale-105 ${referralLink ? 'bg-[#0A66C2] text-white' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
                 <Linkedin size={17} />
               </a>
-              <button onClick={handleInstagramShare} disabled={!referralLink}
+              <button onClick={handleInstagramShare} disabled={preview || !referralLink}
                 className={`absolute bottom-0 right-16 w-9 h-9 rounded-full flex items-center justify-center shadow-md transition-transform hover:scale-105 ${referralLink ? 'bg-gradient-to-br from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] text-white' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
                 <Instagram size={16} />
               </button>
@@ -245,9 +256,9 @@ export default function AmbassadorDashboard() {
               <h2 className="font-black text-[#0B1220] text-sm">Students You've Referred</h2>
               <p className="text-xs text-gray-400 mt-0.5">Track your referrals and see their progress here.</p>
             </div>
-            <span className="text-xs font-bold text-white bg-[#64ac37] px-3 py-1.5 rounded-full whitespace-nowrap">{registrations.length} Total Referrals</span>
+            <span className="text-xs font-bold text-white bg-[#64ac37] px-3 py-1.5 rounded-full whitespace-nowrap">{referralError ? 'Unavailable' : registrations.length + ' Total Referrals'}</span>
           </div>
-          {registrations.length === 0 ? (
+          {referralError ? <p role="alert" className="p-6 text-sm text-amber-800">Referral data could not be loaded. Please try again later.</p> : registrations.length === 0 ? (
             <div className="px-6 py-10 text-center text-gray-400">
               <EmptyReferralsIllustration />
               <p className="text-sm font-bold text-[#1a1a1a]">No referrals yet!</p>
@@ -289,7 +300,7 @@ export default function AmbassadorDashboard() {
           </div>
         </div>
       </div>
-    </AmbassadorLayout>
   )
+  return preview ? content : <AmbassadorLayout active="dashboard" ambassador={ambassador}>{content}</AmbassadorLayout>
 }
 
