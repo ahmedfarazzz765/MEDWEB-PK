@@ -16,9 +16,9 @@ const SECTIONS = [
   { key: 'courses',                  label: 'Featured Courses',         hint: 'Course carousel' },
   { key: 'whyMedweb',                label: 'Why MEDWEB?',              hint: 'Dark feature-card section' },
   { key: 'testimonials',             label: 'Testimonials',             hint: '"What Our Students Say"' },
-  { key: 'team',                     label: 'Our Team',                 hint: 'Team member carousel' },
-  { key: 'advisoryBoard',            label: 'Advisory Board',           hint: 'Advisory board carousel' },
-  { key: 'ambassadors',              label: 'Ambassadors',              hint: 'Ambassador grid & apply CTA' },
+  { key: 'team',                     label: 'Our Team',                 hint: 'Whole Our Team section, including embedded advisory board' },
+  { key: 'advisoryBoard',            label: 'Advisory Board',           hint: 'Advisory subsection within Our Team (when Our Team is visible)' },
+  { key: 'ambassadors',              label: 'Ambassadors',              hint: 'Ambassadors & Student Community section' },
   { key: 'certificateVerification',  label: 'Certificate Verification', hint: 'Blue verify-code card' },
   { key: 'latestBlog',               label: 'Latest Articles',          hint: 'Blog post carousel' },
   { key: 'footer',                   label: 'Footer',                   hint: 'Bottom navy footer (Navbar always stays visible)' },
@@ -113,7 +113,7 @@ export default function AdminSections() {
         <div className="flex items-center justify-between mb-1">
           <div>
             <h3 className="font-black text-[#1a1a1a]">Homepage Sections</h3>
-            <p className="text-xs text-gray-500 mt-1">Turn any section off to hide it from the live site instantly — its content stays saved, nothing is deleted.</p>
+            <p className="text-xs text-gray-500 mt-1">Save changes to hide or restore homepage sections without leaving blank space. Profiles and category pages stay saved and accessible.</p>
           </div>
           {canWrite && (
             <AdminButton variant="primary" size="sm" onClick={save} disabled={saving}>
@@ -142,7 +142,7 @@ export default function AdminSections() {
                   disabled={!canWrite}
                   className="relative w-11 h-6 rounded-full flex-shrink-0 transition-colors duration-200 disabled:opacity-50"
                   style={{ background: on ? '#1655c3' : '#d1d5db' }}
-                  aria-label={`Toggle ${s.label}`}
+                  aria-label={`Toggle ${s.label}`} role="switch" aria-checked={on}
                 >
                   <span
                     className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all duration-200"

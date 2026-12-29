@@ -6,6 +6,8 @@ import Navbar from '../components/Navbar'
 import AnnouncementTicker from '../sections/AnnouncementTicker'
 import Hero from '../sections/Hero'
 import { useSiteData } from '../hooks/useSiteData'
+import { sectionVisibilityService } from '../firebase/services'
+import { homepagePeopleVisibility } from '../lib/coreTeamDirectory'
 import SEO, { SITE_NAME, SITE_URL, DEFAULT_IMAGE } from '../components/SEO'
 
 // Everything below the fold is code-split — Hero is the only section a
@@ -24,7 +26,6 @@ const CoursesHighlight = lazy(() => import('../sections/CoursesHighlight'))
 const WhyMedweb = lazy(() => import('../sections/WhyMedweb'))
 const Testimonials = lazy(() => import('../sections/Testimonials'))
 const Team = lazy(() => import('../sections/About'))
-const AdvisoryBoard = lazy(() => import('../sections/AdvisoryBoard'))
 const Ambassadors = lazy(() => import('../sections/Ambassadors'))
 const AmbassadorPromoBanner = lazy(() => import('../sections/AmbassadorPromoBanner'))
 const CertificateVerification = lazy(() => import('../sections/CertificateVerification'))
@@ -53,7 +54,10 @@ const DEFAULT_VISIBILITY = {
 
 export default function HomePage() {
   const { sectionVisibility, site } = useSiteData()
-  const v = { ...DEFAULT_VISIBILITY, ...sectionVisibility }
+  const [liveVisibility,setLiveVisibility] = useState(null)
+  useEffect(()=>sectionVisibilityService.listen(value=>setLiveVisibility(value||{})),[])
+  const v = { ...DEFAULT_VISIBILITY, ...(liveVisibility ?? sectionVisibility) }
+  const people = homepagePeopleVisibility(v)
   const [showIntro, setShowIntro] = useState(false)
   const location = useLocation()
 
@@ -96,13 +100,12 @@ export default function HomePage() {
       {v.courses && <Suspense fallback={null}><CoursesHighlight /></Suspense>}
       {v.whyMedweb && <Suspense fallback={null}><WhyMedweb /></Suspense>}
       {v.testimonials && <Suspense fallback={null}><Testimonials /></Suspense>}
-      {v.team && <Suspense fallback={null}><Team includeAdvisory={v.advisoryBoard} /></Suspense>}
-      {v.advisoryBoard && !v.team && <Suspense fallback={null}><AdvisoryBoard /></Suspense>}
+      {people.team && <Suspense fallback={null}><Team includeAdvisory={people.advisory} /></Suspense>}
       {/* MEDWEB 2027 Ambassador Programme promo — unrelated to, and placed
           just above, the older Ambassadors referral-program section below.
           Self-hides (renders null) whenever there's nothing to announce. */}
       <Suspense fallback={null}><AmbassadorPromoBanner /></Suspense>
-      {v.ambassadors && <Suspense fallback={null}><Ambassadors /></Suspense>}
+      {people.ambassadors && <Suspense fallback={null}><Ambassadors /></Suspense>}
       {v.certificateVerification && <Suspense fallback={null}><CertificateVerification /></Suspense>}
       {v.latestBlog && <Suspense fallback={null}><LatestBlog /></Suspense>}
       <Suspense fallback={null}><LatestEvents /></Suspense>
