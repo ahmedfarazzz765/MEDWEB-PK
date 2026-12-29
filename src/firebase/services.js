@@ -341,7 +341,7 @@ export const webinarsService = {
   // registration time, see WebinarRegister.jsx), not by referral code, so
   // the Firestore rule can check `resource.data.referredByUid == auth.uid`
   // without needing a second lookup.
-  getRegistrationsByReferrerUid: uid => getAll('webinarRegistrations', where('referredByUid', '==', uid), orderBy('createdAt', 'desc')),
+  getRegistrationsByReferrerUid: uid => getAll('webinarRegistrations', where('referredByUid', '==', uid)).then(rows => rows.sort((a,b) => (b.createdAt?.toMillis?.() || Date.parse(b.registeredAt) || 0) - (a.createdAt?.toMillis?.() || Date.parse(a.registeredAt) || 0))),
   // Admin's full-detail view of everyone a given ambassador referred.
   getRegistrationsByReferralCode: code => getAll('webinarRegistrations', where('referredBy', '==', code), orderBy('createdAt', 'desc')),
   // Used by the client-side certificate generator (src/lib/certificateGenerator.js)

@@ -12,10 +12,10 @@ export default function AmbassadorLayout({ active, ambassador, children }) {
 
   return (
     <div className="min-h-screen bg-[#f7f9fc] font-poppins flex">
-      <AmbassadorSidebar active={active} mobileOpen={mobileNavOpen} onCloseMobile={() => setMobileNavOpen(false)} />
+      <AmbassadorSidebar active={active} mobileOpen={mobileNavOpen} onCloseMobile={() => setMobileNavOpen(false)} onOpenMobile={() => setMobileNavOpen(true)} />
       <div className="flex-1 min-w-0 flex flex-col">
         <AmbassadorTopbar ambassador={ambassador} onOpenMobileNav={() => setMobileNavOpen(true)} />
-        <div className="flex-1">{children}</div>
+        <div className="flex-1 pb-24 lg:pb-0">{children}</div>
       </div>
     </div>
   )

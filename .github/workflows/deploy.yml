@@ -117,6 +117,10 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: node scripts/deploy-referral-rules.js publish
+      - name: Backfill private ambassador contact records
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/seed-ambassador-private-profiles.js
       - name: Deploy to Hostinger via lftp
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -125,3 +129,4 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
           lftp -c "set ftp:ssl-allow no; set ftp:passive-mode yes; set net:timeout 60; set net:max-retries 8; set net:reconnect-interval-base 10; set net:reconnect-interval-max 60; open -u \"$FTP_USERNAME\",\"$FTP_PASSWORD\" \"$FTP_SERVER\"; mirror -R --verbose --parallel=2 ./dist /public_html"
+

@@ -1,5 +1,6 @@
 import { collection, doc, getDocs, getDoc, query, where, runTransaction, serverTimestamp } from 'firebase/firestore'
 import { db } from './config'
+import { getPrivateProfile } from './ambassadorProfileStore'
 import { ambassadorsService } from './services'
 import { newAmbassadorIssuanceState } from '../lib/ambassadorDocuments'
 import { effectiveDraft, normalizeDraftAppointment, appointmentFingerprint, draftHasConsent, identityFingerprint } from '../lib/ambassadorAppointments' 
@@ -70,8 +71,9 @@ export async function activateDraft(id, expectedAppointment) {
   const appointment = normalizeDraftAppointment(expectedAppointment, { requireRole:true })
   const email = appointment.details.email
   const contact = appointment.details.whatsapp
-  const existing = await ambassadorsService.getAll()
-  if (existing.some(p => p.id !== publicId && ((normal(p.email) && normal(p.email) === email) || (phone(p.phone) && phone(p.phone) === phone(contact))))) throw new Error('A matching manual profile already exists; review it instead of creating a duplicate.')
+  const [existing, contactDocs] = await Promise.all([ambassadorsService.getAll(),getDocs(collection(db,'ambassadorPrivateProfiles'))])
+  const contactMap=new Map(contactDocs.docs.map(x=>[x.id,x.data()]))
+  if (existing.some(p => { const c=contactMap.get(p.id)||p; return p.id !== publicId && ((normal(c.email) && normal(c.email) === email) || (phone(c.phone) && phone(c.phone) === phone(contact))) })) throw new Error('A matching manual profile already exists; review it instead of creating a duplicate.')
   const profile = await runTransaction(db, async tx => {
     const [a,d,p] = await Promise.all([tx.get(appRef),tx.get(draftRef),tx.get(ref)])
     if (!a.exists() || !d.exists() || d.data().status !== 'Draft' || p.exists() || !eligible(a.data())) throw new Error('Draft is no longer eligible.')
@@ -90,6 +92,7 @@ export async function activateDraft(id, expectedAppointment) {
       createdAt:serverTimestamp(), updatedAt:serverTimestamp(),
     }
     tx.set(ref,payload)
+    tx.set(doc(db,'ambassadorPrivateProfiles',publicId),{email:app.email,phone:app.whatsapp||'',cnic:'',updatedAt:serverTimestamp()})
     tx.update(draftRef,{status:'Active',profileId:publicId,loginEmail:app.email,appointedRole:rank,activatedAt:serverTimestamp()})
     tx.update(appRef,{status:'approved',ambassadorProfileId:publicId,updatedAt:serverTimestamp()})
     return payload
@@ -103,15 +106,15 @@ export async function activateDraft(id, expectedAppointment) {
 // Admin-only lookup: do not expose an application email on the public profile.
 // The approved draft retains the address needed for a later manual invitation.
 export async function getApprovedDraftContact(profileId) {
-  const snap = await getDocs(query(drafts, where('profileId','==',profileId)))
+  const [snap, privateDetails] = await Promise.all([getDocs(query(drafts, where('profileId','==',profileId))),getPrivateProfile(profileId)])
   const approved = snap.docs.filter(d=>d.data().status === 'Active')
   if (approved.length > 1) throw new Error('More than one approved draft matches this profile.')
-  if (!approved.length) return null
+  if (!approved.length) return privateDetails || null
   const d = approved[0], record = d.data()
   const a = await getDoc(doc(apps,d.id))
-  return { id:d.id, email:normal(record.loginEmail || record.appointment?.details?.email || a.data()?.email),
-    phone:record.contactPhone ?? record.appointment?.details?.whatsapp ?? a.data()?.whatsapp ?? '',
-    cnic:record.contactCnic ?? '' }
+  return { id:d.id, email:normal(privateDetails?.email || record.loginEmail || record.appointment?.details?.email || a.data()?.email),
+    phone:privateDetails?.phone ?? record.contactPhone ?? record.appointment?.details?.whatsapp ?? a.data()?.whatsapp ?? '',
+    cnic:privateDetails?.cnic ?? record.contactCnic ?? '' }
 }
 export async function getApprovedDraftLoginEmail(profileId) {
   return (await getApprovedDraftContact(profileId))?.email || ''

@@ -172,8 +172,8 @@ function App() {
         <Route path="/ambassador/card"           element={<RequireAmbassadorAuth><AmbassadorAccountPage navKey="card" /></RequireAmbassadorAuth>} />
         <Route path="/ambassador/referral-link"  element={<RequireAmbassadorAuth><AmbassadorAccountPage navKey="referral-link" /></RequireAmbassadorAuth>} />
         <Route path="/ambassador/referrals"      element={<RequireAmbassadorAuth><AmbassadorAccountPage navKey="referrals" /></RequireAmbassadorAuth>} />
-        <Route path="/ambassador/rewards"        element={<RequireAmbassadorAuth><ComingSoonPage navKey="rewards" /></RequireAmbassadorAuth>} />
-        <Route path="/ambassador/help"           element={<RequireAmbassadorAuth><ComingSoonPage navKey="help" /></RequireAmbassadorAuth>} />
+        <Route path="/ambassador/rewards"        element={<RequireAmbassadorAuth><AmbassadorAccountPage navKey="rewards" /></RequireAmbassadorAuth>} />
+        <Route path="/ambassador/help"           element={<RequireAmbassadorAuth><AmbassadorAccountPage navKey="help" /></RequireAmbassadorAuth>} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>

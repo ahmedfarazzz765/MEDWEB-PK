@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { signOut } from 'firebase/auth'
 import { auth } from '../firebase/config'
-import { Menu, Search, Bell, ChevronDown, LogOut } from 'lucide-react'
+import { Menu, ChevronDown, LogOut } from 'lucide-react'
 import CoverImage from '../components/CoverImage'
 import logo from '../assets/medweb.webp'
 
@@ -17,7 +17,7 @@ export default function AmbassadorTopbar({ ambassador, onOpenMobileNav }) {
 
   return (
     <div className="sticky top-0 z-30 bg-white border-b border-gray-100 px-4 sm:px-6 py-3 flex items-center gap-3 sm:gap-5">
-      <button onClick={onOpenMobileNav} className="lg:hidden p-2 -ml-2 rounded-lg text-gray-500 hover:bg-gray-50 shrink-0">
+      <button onClick={onOpenMobileNav} aria-label="Open navigation" className="lg:hidden p-2 -ml-2 rounded-lg text-gray-500 hover:bg-gray-50 shrink-0">
         <Menu size={20} />
       </button>
 
@@ -31,21 +31,9 @@ export default function AmbassadorTopbar({ ambassador, onOpenMobileNav }) {
         </div>
       </div>
 
-      {/* Decorative search — not wired up yet, kept purely visual per spec */}
-      <div className="hidden md:flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-full px-4 py-2 flex-1 max-w-sm mx-auto">
-        <Search size={15} className="text-gray-400" />
-        <input disabled placeholder="Search anything…" className="bg-transparent text-sm text-gray-500 outline-none placeholder-gray-400 w-full cursor-not-allowed" />
-      </div>
-
-      <div className="flex-1 md:flex-none" />
-
-      <button className="p-2 rounded-lg text-gray-400 hover:bg-gray-50 hover:text-gray-600 relative shrink-0" title="Notifications">
-        <Bell size={18} />
-        <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#64ac37]" />
-      </button>
-
+      <div className="flex-1 min-w-0"><span className="hidden md:block text-sm font-semibold text-slate-600">Ambassador Portal</span></div>
       <div className="relative shrink-0" ref={menuRef}>
-        <button onClick={() => setMenuOpen(o => !o)} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-gray-50 transition-colors">
+        <button aria-label="Account menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-gray-50 transition-colors">
           {ambassador.imageUrl
             ? <CoverImage src={ambassador.imageUrl} alt={ambassador.name} bias="center 25%" className="w-8 h-8 rounded-full shrink-0" />
             : <div className="w-8 h-8 rounded-full bg-[#0B1220] flex items-center justify-center text-white font-bold text-xs shrink-0">{ambassador.name?.charAt(0)}</div>}
