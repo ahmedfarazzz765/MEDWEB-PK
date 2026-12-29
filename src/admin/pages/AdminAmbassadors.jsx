@@ -1,13 +1,12 @@
 import AdminAmbassadorDrafts from './AdminAmbassadorDrafts'
 import AmbassadorMailComposer from '../components/AmbassadorMailComposer'
-import { useState, useEffect } from 'react'
+import AmbassadorDirectory from '../components/AmbassadorDirectory'
+import AmbassadorManageDrawer from '../components/AmbassadorManageDrawer'
+import { useState, useEffect, useCallback } from 'react'
 import { Megaphone, Users, Trophy, MapPin, Star, Linkedin, Instagram, Facebook, MessageCircle, Mail } from 'lucide-react'
-import StatCard    from '../components/StatCard'
-import DataTable   from '../components/DataTable'
 import Modal       from '../components/Modal'
 import FormField, { inputCls } from '../components/FormField'
 import AdminButton from '../components/AdminButton'
-import ActionButtons from '../components/ActionButtons'
 import AmbassadorLetterSettings from '../components/AmbassadorLetterSettings'
 import AmbassadorLoginDetails from '../components/AmbassadorLoginDetails'
 import CoverImage from '../../components/CoverImage'
@@ -16,7 +15,7 @@ import useAdminPermissions from '../hooks/useAdminPermissions'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
 import { ambassadorsService, settingsService, formsService, studentsDbService, ambassadorRanksService, webinarsService } from '../../firebase/services'
-import { computeAmbassadorRank, DEFAULT_RANK_THRESHOLDS } from '../../lib/ambassadorRank'
+import { DEFAULT_RANK_THRESHOLDS } from '../../lib/ambassadorRank'
 import { APPOINTMENT_CATEGORIES, APPOINTMENT_ROLES, LEGACY_ROLES, categoryForRole, rolesForCategory, validAppointment, displayAppointmentRole } from '../../lib/ambassadorAppointments'
 import { isCardIssued, isLetterIssued, canIssueAmbassadorDocuments, newAmbassadorIssuanceState } from '../../lib/ambassadorDocuments'
 import { changeAmbassadorDocument, migrateLegacyCredentials, migrateSharedLetterTemplate } from '../../firebase/ambassadorCredentialStore'
@@ -93,54 +92,15 @@ function StarPicker({ value, onChange }) {
   )
 }
 
-function makeColumns(openEdit, handleDelete, rankThresholds, onLoginDetails, onViewReferrals, canWrite, onDocument, documentBusy) {
-  return [
-    { key: 'imageUrl',   label: '',           render: (v, row) => v ? <CoverImage src={v} alt={row.name || ''} bias="center 25%" className="w-8 h-8 rounded-full" /> : <div className="w-8 h-8 rounded-full bg-blue-50" /> },
-    { key: 'name',       label: 'Name',        render: v => <span className="font-semibold text-[#1a1a1a]">{v}</span> },
-    { key: 'university', label: 'University',  render: v => <span className="text-gray-500 text-xs">{v}</span> },
-    { key: 'city',       label: 'City' },
-    { key: 'gender',     label: 'Gender',      render: v => v ? <span className="text-xs text-gray-500 capitalize">{v}</span> : <span className="text-xs text-gray-300 italic">—</span> },
-    { key: 'rank', label: 'Assigned role', render: (v,row) => { const label=displayAppointmentRole(row); const color=rankColors[label]||'#1655c3'; return <span className="text-xs font-bold px-2 py-0.5 rounded-full border" style={{background:rankBg[label]||'#eff6ff',color,borderColor:color+'33'}}>{label}</span> } },
-    { key: 'students',   label: 'Referred',    render: v => <span className="font-bold text-[#64ac37]">{v || 0}</span> },
-    { key: 'points',     label: 'Points',      render: (v, row) => {
-      const { rank } = computeAmbassadorRank(v || 0, row.gender, rankThresholds)
-      return (
-        <div>
-          <span className="font-bold text-[#1655c3]">{(v || 0).toLocaleString()}</span>
-          <div className="text-[10px] text-gray-400">{rank}</div>
-        </div>
-      )
-    }},
-    { key: 'status',     label: 'Status',      render: v => <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${v === 'Active' ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-500'}`}>{v}</span> },
-    { key: 'hasLogin',   label: 'Login',       render: (v, row) => v
-      ? <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-green-50 text-green-600">Active</span>
-      : row.inviteSentAt
-      ? <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-600">Invite Sent</span>
-      : <span className="text-xs text-gray-300 italic">Not set up</span> },
-    { key: 'documents', label: 'Documents', render: (_, row) => <div className="flex flex-col gap-1 min-w-[115px]">{['card','letter'].map(kind => {
-      const issued = kind === 'card' ? isCardIssued(row) : isLetterIssued(row)
-      return canWrite ? <button key={kind} disabled={!!documentBusy || (!issued && !canIssueAmbassadorDocuments(row))} onClick={() => onDocument(row,kind)} className={`rounded-md border px-2 py-1 text-xs font-semibold disabled:opacity-50 ${issued ? 'border-green-200 text-green-700 bg-green-50' : 'border-blue-200 text-blue-700 bg-white'}`} title={issued ? 'Revoke access' : canIssueAmbassadorDocuments(row) ? 'Issue document' : 'Available after login activation'}>{documentBusy === row.id+kind ? 'Saving…' : issued ? '✓ '+kind+' issued · revoke' : canIssueAmbassadorDocuments(row) ? 'Issue '+kind : kind+' pending · login required'}</button> : <span key={kind} className="text-xs">{kind}: {issued ? 'Issued' : 'Pending'}</span>
-    })}</div> },
-    { key: 'id',         label: 'Actions',     render: (v, row) => (
-      <div className="flex items-center gap-1">
-        <ActionButtons onEdit={() => openEdit(row)} onDelete={() => handleDelete(v)} />
-        <button onClick={() => onViewReferrals(row)} title="View referrals" className="p-1.5 rounded-lg hover:bg-blue-50 text-[#1655c3] transition-colors">
-          <Users size={14} />
-        </button>
-        <button onClick={() => onLoginDetails(row)} title="Login details" aria-label={`Login details for ${row.name}`}
-          className="flex items-center gap-1 rounded-lg border border-blue-200 px-2 py-1 text-xs font-semibold text-[#1655c3] hover:bg-blue-50 whitespace-nowrap">
-          <Mail size={14} /> Login details
-        </button>
-      </div>
-    )},
-  ]
-}
-
 export default function AdminAmbassadors() {
   const { canWrite } = useAdminPermissions()
   const toast = useToast()
   const confirmDialog = useConfirm()
   const [section, setSection] = useState('directory')
+  const [manageId,setManageId]=useState(null)
+  const [mailSelection,setMailSelection]=useState(null)
+  const closeManage=useCallback(()=>setManageId(null),[])
+  const composeMail=ids=>{setMailSelection({ids});setSection('mail');closeManage()}
   const [data,    setData]    = useState([])
   const [loading, setLoading] = useState(true)
   const [modal,   setModal]   = useState(false)
@@ -322,7 +282,6 @@ export default function AdminAmbassadors() {
     } catch (e) { toast.error('Error: ' + e.message) }
   }
 
-  const columns  = makeColumns(openEdit, handleDelete, rankThresholds, setLoginFor, openReferrals, canWrite, handleDocument, documentBusy)
   const [migrationBusy, setMigrationBusy] = useState(false)
   const [legacyShared,setLegacyShared]=useState(false)
   useEffect(()=>{settingsService.get().then(s=>setLegacyShared(!!s?.ambassadorLetter)).catch(()=>{})},[])
@@ -347,26 +306,26 @@ export default function AdminAmbassadors() {
       {loginFor && <AmbassadorLoginDetails row={data.find(r => r.id === loginFor.id) || loginFor} canWrite={canWrite} onClose={() => setLoginFor(null)} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-2xl font-black admin-text">Ambassador management</h2><p className="text-sm admin-text-secondary mt-1">Manage members, approvals, communication and programme settings.</p></div>
+        <div><h2 className="text-xl font-black admin-text">Ambassador management</h2><p className="text-xs admin-text-secondary mt-1">Manage members, approvals and communication.</p></div>
+        {canWrite&&<AdminButton size="sm" onClick={openAdd}>+ Add Ambassador</AdminButton>}
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={Megaphone} label="Total"    value={loading ? '…' : data.length} color="#1655c3" bg="#eff6ff" />
-        <StatCard icon={Users}     label="Active"   value={loading ? '…' : active}      color="#64ac37" bg="#f0fdf4" />
-        <StatCard icon={MapPin}    label="Cities"   value={loading ? '…' : cities}      color="#1655c3" bg="#eff6ff" />
-        <StatCard icon={Trophy}    label="Referred" value={loading ? '…' : referred}    color="#64ac37" bg="#f0fdf4" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+        {[[Megaphone,'Total',data.length,false],[Users,'Active',active,true],[MapPin,'Cities',cities,false],[Trophy,'Referred',referred,true]].map(([Icon,label,value,green])=><div key={label} className="admin-card flex items-center gap-2 sm:gap-3 p-3 min-w-0"><span className="shrink-0 rounded-lg p-2" style={{background:green?'#e7f5e8':'#e8f1ff',color:green?'#418e2d':'#1655c3'}}><Icon size={18}/></span><div><p className="text-xs admin-text-secondary">{label}</p><p className="text-xl leading-tight font-black admin-text">{loading?'…':value}</p></div></div>)}
       </div>
-
       <nav aria-label="Ambassador management sections" className="flex flex-wrap gap-2 border-b admin-border pb-3">
         {[['directory','Ambassadors'],['drafts','Approval drafts'],['mail','Custom email'],['settings','Settings'],['order','Public display']].filter(([id])=>id!=='mail'||canWrite).map(([id,label])=><button type="button" key={id} onClick={()=>setSection(id)} aria-current={section===id?'page':undefined} className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${section===id?'bg-[#1655c3] text-white':'admin-text bg-[var(--admin-bg)] border admin-border'}`}>{label}</button>)}
       </nav>
       <div hidden={section!=='directory'}>
-      <DataTable title="All Ambassadors" columns={columns} data={data} searchKey="name" emptyMessage="No ambassadors yet — click Add Ambassador to create one"
-        actions={canWrite && <AdminButton size="sm" onClick={openAdd}>+ Add Ambassador</AdminButton>}
-      />
-
+        <AmbassadorDirectory rows={data} loading={loading} canWrite={canWrite} onManage={setManageId} onMail={composeMail}/>
       </div>
+      {manageId&&data.find(r=>r.id===manageId)&&<AmbassadorManageDrawer row={data.find(r=>r.id===manageId)} canWrite={canWrite} documentBusy={documentBusy} rankThresholds={rankThresholds} onClose={closeManage}
+        onEdit={()=>{const row=data.find(r=>r.id===manageId);closeManage();openEdit(row)}}
+        onLogin={()=>{setLoginFor(data.find(r=>r.id===manageId));closeManage()}}
+        onReferrals={()=>{openReferrals(data.find(r=>r.id===manageId));closeManage()}}
+        onDocument={handleDocument} onMail={()=>composeMail([manageId])}
+        onDelete={()=>{handleDelete(manageId);closeManage()}}/>}
       <div hidden={section!=='drafts'}><AdminAmbassadorDrafts canWrite={canWrite}/></div>
-      {canWrite && <div hidden={section!=='mail'}><AmbassadorMailComposer profiles={data} canWrite={canWrite}/></div>}
+      {canWrite && <div hidden={section!=='mail'}><AmbassadorMailComposer profiles={data} canWrite={canWrite} selectionRequest={mailSelection}/></div>}
       <div hidden={section!=='settings'} className="space-y-4">
       {/* Referral Rank Thresholds */}
       <div className="glass-solid p-5">
