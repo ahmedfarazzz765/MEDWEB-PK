@@ -7,7 +7,7 @@ import { displayAppointmentRole } from '../../lib/ambassadorAppointments'
 import { listMailHistory, resolveMailRecipients, sanitizeMailBody, sendAmbassadorCampaignOne } from '../../firebase/ambassadorMail'
 
 const button='rounded-lg px-3 py-2 text-sm font-semibold border border-gray-200 hover:bg-gray-50 disabled:opacity-50'
-export default function AmbassadorMailComposer({ profiles, canWrite }) {
+export default function AmbassadorMailComposer({ profiles, canWrite, selectionRequest }) {
   const [rows,setRows]=useState([]), [loading,setLoading]=useState(true), [search,setSearch]=useState('')
   const [selected,setSelected]=useState(new Set()), [subject,setSubject]=useState(''), [body,setBody]=useState('')
   const [template,setTemplate]=useState(false), [editorKey,setEditorKey]=useState(0)
@@ -15,6 +15,7 @@ export default function AmbassadorMailComposer({ profiles, canWrite }) {
   const [history,setHistory]=useState(null), [error,setError]=useState('')
   const running=useRef(false), customId=useRef(null)
   const confirm=useConfirm()
+  useEffect(()=>{if(selectionRequest&&!running.current)setSelected(new Set(selectionRequest.ids))},[selectionRequest])
   useEffect(()=>{
     let alive=true
     setLoading(true)
