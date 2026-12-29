@@ -4,7 +4,7 @@ const normalized = text => String(text || '').toLowerCase().replace(/[^a-z0-9]+/
 const active = row => row && row.status !== 'Inactive'
 const advisoryCategory = row => /\badvisor(?:y)?s?\b/.test(normalized(row.category)) || /\badvis(?:or|ory|er)\b/.test(normalized(row.role))
 const executiveCategory = row => /\bexecutives?\b/.test(normalized(row.category)) || /\b(?:ceo|founder|director|executive officer|chief executive)\b/.test(normalized(row.role))
-const chiefRole = row => /\bchief advis(?:or|ory|er)\b/.test(normalized(row.role)) || /\bchief advis(?:or|ory|er)\b/.test(normalized(row.qualification))
+const chiefRole = row => /\b(?:chief|cheif) advis(?:or|ory|er)\b/.test(normalized(row.role)) || /\b(?:chief|cheif) advis(?:or|ory|er)\b/.test(normalized(row.qualification))
 export function groupTeamProfiles(team=[], board=[], includeBoard=true) {
   const eligible=team.filter(active)
   const exec=[], other=[], advisors=[]
@@ -17,7 +17,7 @@ export function groupTeamProfiles(team=[], board=[], includeBoard=true) {
   // Prefer the dedicated advisory record when both public collections contain the same member.
   if(includeBoard) board.filter(active).forEach(row=>addAdvisor(row,'advisory'))
   for(const row of eligible) {
-    if(advisoryCategory(row)) addAdvisor(row,'team')
+    if(advisoryCategory(row)) { if(includeBoard) addAdvisor(row,'team') }
     else if(executiveCategory(row)||!row.category) exec.push({...row,source:'team'})
     else other.push({...row,source:'team'})
   }
