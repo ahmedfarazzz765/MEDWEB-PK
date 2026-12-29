@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Search, Mail, SlidersHorizontal, ArrowUpRight, UserRound } from 'lucide-react'
+import { useMemo, useState, useEffect, useRef } from 'react'
+import { ChevronLeft, ChevronRight, Search, Settings2, SlidersHorizontal, ArrowUpRight, UserRound } from 'lucide-react'
 import CoverImage from '../../components/CoverImage'
-import { directoryRole, directoryLogin, directoryDocuments, directoryFilters, filterAmbassadorDirectory, directoryMailIds } from '../../lib/ambassadorDirectory'
+import { directoryRole, directoryLogin, directoryDocuments, directoryFilters, filterAmbassadorDirectory, directorySelectedIds } from '../../lib/ambassadorDirectory'
 import { isCardIssued, isLetterIssued } from '../../lib/ambassadorDocuments'
 import './ambassadorDirectory.css'
 
@@ -14,20 +14,22 @@ const fields = [
  ['city','City',r=>r.city],['documents','Documents',directoryDocuments],['login','Login',directoryLogin],
 ]
 const PAGE_SIZE=10
-export default function AmbassadorDirectory({rows,loading,canWrite,onManage,onMail}) {
+export default function AmbassadorDirectory({rows,loading,canWrite,onManage,onManageSelected}) {
   const [filters,setFilters]=useState(directoryFilters),[page,setPage]=useState(0),[selected,setSelected]=useState(new Set())
   const filtered=useMemo(()=>filterAmbassadorDirectory(rows,filters),[rows,filters])
   const pageCount=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE)),current=Math.min(page,pageCount-1)
   const visible=filtered.slice(current*PAGE_SIZE,(current+1)*PAGE_SIZE)
-  const selectIds=directoryMailIds(rows,selected)
+  const selectIds=directorySelectedIds(rows,selected)
+  const checkRef=useRef(null)
   const setFilter=(k,v)=>{setFilters(old=>({...old,[k]:v}));setPage(0)}
   const toggle=(ids,checked)=>setSelected(old=>{const next=new Set(old);ids.forEach(id=>checked?next.add(id):next.delete(id));return next})
-  const checked=visible.length>0&&visible.every(r=>selected.has(r.id))
+  const checked=rows.length>0&&selectIds.length===rows.length
+  useEffect(()=>{if(checkRef.current)checkRef.current.indeterminate=selectIds.length>0&&!checked},[selectIds.length,checked])
   return <section className="admin-card ad-directory" aria-label="Ambassador directory">
     <div className="ad-toolbar">
       <div className="ad-toolbar-top"><div><h3>Ambassador directory</h3><p>{loading?'Loading profiles…':filtered.length+' of '+rows.length+' ambassadors'}</p></div><label className="ad-search"><Search size={17}/><input aria-label="Search ambassadors" value={filters.search} onChange={e=>setFilter('search',e.target.value)} placeholder="Name, university, code…"/></label></div>
       <div className="ad-filters"><SlidersHorizontal size={16} aria-hidden="true"/>{fields.map(([key,label,get])=><select key={key} aria-label={label} value={filters[key]} onChange={e=>setFilter(key,e.target.value)}><option value="">All {label.toLowerCase()}</option>{[...new Set(rows.map(get).filter(Boolean))].sort().map(v=><option key={v}>{v}</option>)}</select>)}<button className="ad-text-button" onClick={()=>{setFilters(directoryFilters);setPage(0)}}>Clear</button></div>
-      {canWrite&&<div className="ad-selection"><label><input type="checkbox" checked={checked} onChange={e=>toggle(visible.map(r=>r.id),e.target.checked)}/> Select page</label><button className="ad-text-button" onClick={()=>toggle(filtered.map(r=>r.id),true)}>Select all results</button><span>{rows.filter(r=>selected.has(r.id)).length} selected</span><button className="ad-text-button" onClick={()=>setSelected(new Set())}>Clear selection</button><button className="ad-primary" disabled={!selectIds.length} onClick={()=>onMail(selectIds)}><Mail size={15}/> Compose email ({selectIds.length})</button></div>}
+      {canWrite&&<div className="ad-selection"><label><input ref={checkRef} type="checkbox" checked={checked} disabled={loading||!rows.length} onChange={e=>setSelected(e.target.checked?new Set(rows.map(r=>r.id)):new Set())}/> Select all ({rows.length})</label><span>{selectIds.length} selected across all pages</span><button className="ad-text-button" onClick={()=>setSelected(new Set())} disabled={!selectIds.length}>Clear selection</button><button className="ad-primary" disabled={loading||!selectIds.length} onClick={()=>onManageSelected(selectIds)}><Settings2 size={15}/> {checked?'Manage all':'Manage selected'} ({selectIds.length})</button></div>}
     </div>
     <div className="ad-table" role="table" aria-label="Ambassadors">
       <div className="ad-table-head ad-table-row" role="row"><span role="columnheader">{canWrite?'Select':''}</span>{['Ambassador','Designation','Status','Login','Documents','Actions'].map(label=><span key={label} role="columnheader">{label}</span>)}</div>
