@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { ArrowRight, Users, Linkedin, Star, Award, ShieldCheck, UserCheck, Radio, BookOpen } from 'lucide-react'
 import { useSiteSettings } from '../hooks/useSiteSettings'
 import { useSiteData } from '../hooks/useSiteData'
 import SectionHeading from '../components/SectionHeading'
-import InfiniteMarquee from '../components/InfiniteMarquee'
+import ProfileMarquee from '../components/ProfileMarquee'
+import ShowcasePortrait, { ProfileRing, ShowcaseLink } from '../components/ShowcasePortrait'
+import { groupTeamProfiles } from '../lib/teamShowcase'
 import CardRowSkeleton from '../components/CardRowSkeleton'
 import BrandWatermark from '../components/BrandWatermark'
 import CoverImage from '../components/CoverImage'
@@ -199,78 +201,33 @@ export function WhyMedwebCategoryCard({ category, memberCount, onSelect }) {
 }
 
 // ─── HOMEPAGE "OUR TEAM" SECTION ───────────────────────────────────────────
-export default function Team() {
+function teamUrl(member) {
+  return member.source === 'advisory' ? '/advisory-board' : '/team?category='+encodeURIComponent(member.category || 'Chief Executive')
+}
+function TeamPortrait({member,duplicate}) {
+  return <ShowcasePortrait member={member} role={member.role} detail={member.qualification} to={teamUrl(member)} linkLabel={member.source==='advisory'?'View Board':'See Members'} duplicate={duplicate}/>
+}
+
+export default function Team({includeAdvisory=true}) {
   const h = useSiteSettings(HEADING_DEFAULTS)
-  const navigate = useNavigate()
-  const { team: rawTeam, teamCategories: dbCategories, loading: teamLoading } = useSiteData()
-  const team = teamLoading ? null : rawTeam.filter(r => r.status !== 'Inactive')
-
-  // Renders exactly what's in Firestore — no default-template fallback here.
-  // (Previously merged in DEFAULT_CATEGORY_TEMPLATES for any name not
-  // present, which meant deleting every category card in Admin never
-  // actually emptied the homepage: the "deleted" defaults just kept
-  // reappearing on every render regardless of Firestore state.)
-  // A category with zero active members is hidden entirely here (and on
-  // /team, same filter in TeamListPage.jsx) — an empty "0 Members" card
-  // is more confusing than useful either way.
-  const categoryCards = team === null ? dbCategories : dbCategories.filter(cat =>
-    team.some(m => (m.category || 'Chief Executive').toLowerCase() === cat.name.toLowerCase())
-  )
-
-  const handleCategorySelect = catName => {
-    navigate(`/team?category=${encodeURIComponent(catName)}`)
-  }
-
-  // If section confirmed empty, hide the entire section
-  if (team !== null && team.length === 0) return null
-
-  return (
-    <section id="team" className="py-12 sm:py-16 px-4 bg-white relative overflow-hidden">
-      <BrandWatermark seed={6} />
-      <div className="max-w-7xl mx-auto relative z-10">
-        
-        {/* Large Prominent Section Heading */}
-        <SectionHeading
-          word1={h.teamHeading1}
-          word2={h.teamHeading2}
-          subtitle={h.teamSubtitle}
-          className="mb-4"
-        />
-
-        {/* See All Categories Link */}
-        <div className="text-center mb-8 sm:mb-10">
-          <Link
-            to="/team"
-            className="inline-flex items-center gap-2 text-[#1655c3] font-semibold text-sm hover:gap-3 transition-all duration-200"
-          >
-            See All Categories <ArrowRight size={15} />
-          </Link>
-        </div>
-
-        {team === null ? (
-          <CardRowSkeleton count={4} cardWidth={280} cardHeight={280} />
-        ) : (
-          /* Continuous Moving Marquee Slider of Why Medweb Style Category Cards */
-          <InfiniteMarquee
-            items={categoryCards}
-            pauseOnHover
-            showNav
-            gap={24}
-            itemClassName="w-[min(85vw,320px)] sm:w-[300px]"
-            keyFn={(cat, i) => cat.id || cat.name || i}
-            renderItem={cat => {
-              const count = team.filter(m => (m.category || 'Chief Executive').toLowerCase() === cat.name.toLowerCase()).length
-              return (
-                <WhyMedwebCategoryCard
-                  category={cat}
-                  memberCount={count}
-                  onSelect={handleCategorySelect}
-                />
-              )
-            }}
-          />
-        )}
-      </div>
-    </section>
-  )
+  const { team:rawTeam, advisory, loading } = useSiteData()
+  const {executives,other,chief,advisors}=groupTeamProfiles(rawTeam,advisory,includeAdvisory)
+  if(!loading&&!executives.length&&!other.length&&!chief&&!advisors.length)return null
+  return <section id="team" className="py-10 sm:py-14 px-4 bg-white relative overflow-hidden">
+    <BrandWatermark seed={6}/>
+    <div className="max-w-7xl mx-auto relative z-10">
+      <SectionHeading word1={h.teamHeading1} word2={h.teamHeading2} subtitle={h.teamSubtitle} className="mb-4"/>
+      <div className="text-center mb-4 sm:mb-6"><Link to="/team" className="inline-flex items-center gap-2 text-[#1655c3] font-semibold text-sm hover:gap-3 transition-all duration-200">See All Categories <ArrowRight size={15}/></Link></div>
+      {loading?<CardRowSkeleton count={3} cardWidth={160} cardHeight={170}/>:<>
+        {executives.length>0&&<div className="mb-5 sm:mb-7"><h3 className="profile-section-title">Executive Leadership</h3><ProfileMarquee items={executives} label="Executive leadership profiles" renderItem={(member,duplicate)=><TeamPortrait member={member} duplicate={duplicate}/>}/></div>}
+        {(chief||advisors.length>0)&&<div id="advisory" className="mb-5 sm:mb-6"><h3 className="profile-section-title">Advisory Board</h3>
+          <div className={'profile-chief-layout'+(!advisors.length?' is-solo':'')}>
+            {chief&&<article className="profile-chief"><div className="profile-chief-inner"><ProfileRing member={chief}/><div className="profile-chief-info"><span className="profile-chief-label">{chief.role||'Chief Advisor'}</span><h3>{chief.name}</h3>{chief.qualification&&<p>{chief.qualification}</p>}<ShowcaseLink to={teamUrl(chief)}>{chief.source==='advisory'?'View Board':'See Members'}</ShowcaseLink></div></div></article>}
+            {advisors.length>0&&<ProfileMarquee items={advisors} label="Advisory board profiles" renderItem={(member,duplicate)=><TeamPortrait member={member} duplicate={duplicate}/>}/>}
+          </div>
+        </div>}
+        {other.length>0&&<div><h3 className="profile-section-title">Team Members</h3><ProfileMarquee items={other} label="MEDWEB team members" renderItem={(member,duplicate)=><TeamPortrait member={member} duplicate={duplicate}/>}/></div>}
+      </>}
+    </div>
+  </section>
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { ArrowRight, Trophy, Users, Star } from 'lucide-react'
 import { displayAppointmentRole } from '../lib/ambassadorAppointments'
+import { splitStudentProfiles } from '../lib/teamShowcase'
 import { useSiteData } from '../hooks/useSiteData'
 import { ambassadorsService } from '../firebase/services'
 import SectionHeading from '../components/SectionHeading'
@@ -112,6 +113,7 @@ export default function Ambassadors() {
   // Hide section entirely when confirmed empty
   if (empty) return null
 
+  const { council, community }=splitStudentProfiles(ambassadors || [])
   const cities = !loading && !empty ? new Set(ambassadors.map(a => a.city).filter(Boolean)).size : 0
   const universities = !loading && !empty ? new Set(ambassadors.map(a => a.university).filter(Boolean)).size : 0
 
@@ -152,7 +154,8 @@ export default function Ambassadors() {
               ))}
             </div>
 
-            <AmbassadorShowcase items={ambassadors} />
+            {council.length>0&&<div className="mb-4 sm:mb-6"><h3 className="profile-section-title">Student Leadership Council</h3><AmbassadorShowcase items={council} label="Student leadership council"/></div>}
+            {community.length>0&&<div><h3 className="profile-section-title">Student Community</h3><AmbassadorShowcase items={community} label="Student community" compact/></div>}
           </>
         )}
 
