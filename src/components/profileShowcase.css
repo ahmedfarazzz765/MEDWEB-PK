@@ -39,3 +39,36 @@
 
 .core-member-profile .profile-ring{width:clamp(124px,24vw,190px);height:clamp(124px,24vw,190px);margin:0 auto 15px}
 .core-member-grid .profile-portrait{height:100%;min-height:190px}.core-member-grid .profile-portrait .amb-profile-link{margin-top:auto}.core-member-grid .profile-portrait .profile-detail{margin-bottom:7px}
+
+/* A compact advisory showcase: the chief remains fixed; the independent
+   advisor rail only scrolls when its real member count exceeds the space. */
+.advisory-showcase{position:relative;isolation:isolate;max-width:900px;margin:18px auto 0;padding:18px 20px 17px;border:1px solid #dbe8ef;border-radius:20px;background:linear-gradient(120deg,#f0f8fc 0%,#fff 53%,#f5faf0 100%);overflow:hidden}
+.advisory-showcase::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(125deg,#64ac37 49%,#1655c3 49%);pointer-events:none}
+.advisory-showcase-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px 12px;border-bottom:1px solid #dce7e9;margin-bottom:12px}
+.advisory-showcase-header .profile-section-title{margin:0;text-align:left}
+.advisory-see-all{display:inline-flex;align-items:center;gap:5px;flex:none;color:#1655c3;font-weight:700;font-size:12px}
+.advisory-showcase .profile-chief-layout{align-items:center;justify-content:center;gap:18px}
+.advisory-showcase .profile-chief{width:clamp(270px,38%,350px);padding:1.5px;border-radius:14px}
+.advisory-showcase .profile-chief-inner{border-radius:12px;padding:14px 12px;background:#f1f7fc;gap:12px}
+.advisory-showcase .profile-chief .profile-ring{width:94px;height:94px}
+.advisory-showcase .profile-chief h3{font-size:16px}
+.advisory-showcase .profile-chief-label{color:#29641f;background:#dcefd8}
+.advisory-showcase .profile-marquee{--profile-width:185px;max-width:100%}
+.advisory-showcase .profile-viewport{padding:2px 0 2px}
+.advisory-showcase .profile-group{gap:8px}
+.advisory-showcase .profile-portrait{padding-top:0;padding-bottom:0}
+.advisory-showcase .profile-portrait .profile-ring{width:94px;height:94px}
+.advisory-showcase .profile-chief-layout.is-solo .profile-chief{width:min(100%,440px)}
+.advisory-showcase .profile-chief-layout.no-chief>.profile-marquee{width:100%;flex:1}
+@media(max-width:639px){
+  .advisory-showcase{margin-top:12px;padding:12px 10px 10px;border-radius:14px}
+  .advisory-showcase-header{padding:0 2px 9px;margin-bottom:9px}
+  .advisory-see-all{font-size:11px}
+  .advisory-showcase .profile-chief-layout{display:flex;flex-direction:column;gap:9px}
+  .advisory-showcase .profile-chief{width:100%;margin:0}
+  .advisory-showcase .profile-chief-inner{padding:10px;gap:10px}
+  .advisory-showcase .profile-chief .profile-ring{width:68px;height:68px}
+  .advisory-showcase .profile-chief h3{font-size:14px}
+  .advisory-showcase .profile-marquee{width:100%;--profile-width:138px}
+  .advisory-showcase .profile-portrait .profile-ring{width:70px;height:70px}
+}
