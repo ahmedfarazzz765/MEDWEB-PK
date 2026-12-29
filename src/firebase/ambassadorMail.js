@@ -30,7 +30,7 @@ export async function resolveMailRecipients(profiles) {
     result.push(...await Promise.all(approved.slice(i,i+8).map(async row=>{
       try {
         const contact = await getApprovedDraftContact(row.id)
-        return {...row, email:normalizeAddress(contact ? contact.email : row.email)}
+        return {...row, email:normalizeAddress(contact?.email || row.email)}
       } catch {
         return {...row,email:'',contactError:true}
       }

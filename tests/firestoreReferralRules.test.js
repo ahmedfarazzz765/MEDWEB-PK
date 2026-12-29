@@ -222,3 +222,32 @@ test('ambassador mail campaign records are private and only editors can write', 
   await assertSucceeds(updateDoc(ref(editor(), path), { status: 'accepted' }));
   await assertFails(updateDoc(ref(viewer(), path), { status: 'accepted' }));
 });
+
+test('portal owner edits whitelisted fields and contact only; protected fields remain locked', async () => {
+  const owner=db('portal-owner','portal@example.test'), path='ambassadors/portal-owner', priv='ambassadorPrivateProfiles/portal-owner'
+  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(ref(ctx.firestore(),path),{name:'Portal member',status:'Active',hasLogin:true,authUid:'portal-owner',points:0,cardIssued:false})})
+  await assertSucceeds(updateDoc(ref(owner,path),{name:'Updated member',city:'Islamabad',university:'Demo University',semester:'9th',gender:'female',socialLinks:{linkedin:'https://www.linkedin.com/in/demo'}}))
+  await assertFails(updateDoc(ref(other(),path),{name:'Wrong owner'}))
+  await assertFails(updateDoc(ref(owner,path),{points:1000}))
+  await assertFails(updateDoc(ref(owner,path),{cardIssued:true}))
+  await assertFails(updateDoc(ref(owner,path),{socialLinks:{linkedin:'javascript:alert(1)'}}))
+  await assertFails(setDoc(ref(owner,priv),{email:'fake@example.test'}))
+  await assertSucceeds(setDoc(ref(owner,priv),{phone:'03000000000',cnic:'12345-1234567-1'}))
+  await assertSucceeds(getDoc(ref(owner,priv)))
+  await assertSucceeds(getDoc(ref(editor(),priv)))
+  await assertFails(getDoc(ref(anon(),priv)))
+  await assertFails(getDoc(ref(other(),priv)))
+  await assertFails(updateDoc(ref(owner,priv),{email:'fake@example.test'}))
+  await assertSucceeds(updateDoc(ref(editor(),path),{status:'Inactive'}))
+  await assertFails(updateDoc(ref(owner,priv),{phone:'03000000001'}))
+})
+test('webinar registration queries are owner-scoped and public cannot list or mutate registered students',async()=>{
+  const owner=db('webinar-owner','webinar@example.test')
+  await assertSucceeds(setDoc(ref(anon(),'webinarRegistrations/portal-example'),{name:'Demo',referredByUid:'webinar-owner'}))
+  await assertSucceeds(getDocs(query(collection(owner,'webinarRegistrations'),where('referredByUid','==','webinar-owner'))))
+  await assertFails(getDocs(collection(owner,'webinarRegistrations')))
+  await assertFails(getDoc(ref(other(),'webinarRegistrations/portal-example')))
+  await assertFails(getDoc(ref(anon(),'webinarRegistrations/portal-example')))
+  await assertFails(updateDoc(ref(owner,'webinarRegistrations/portal-example'),{name:'Changed'}))
+  await assertSucceeds(getDoc(ref(editor(),'webinarRegistrations/portal-example')))
+})

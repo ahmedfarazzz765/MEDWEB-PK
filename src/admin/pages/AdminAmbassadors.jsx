@@ -22,6 +22,8 @@ import { isCardIssued, isLetterIssued, canIssueAmbassadorDocuments, newAmbassado
 import { changeAmbassadorDocument, migrateLegacyCredentials, migrateSharedLetterTemplate } from '../../firebase/ambassadorCredentialStore'
 import { getApprovedDraftContact, updateApprovedDraftContact } from '../../firebase/ambassadorDrafts'
 import PhotoCropField from '../../components/PhotoCropField'
+import { setPrivateProfile } from '../../firebase/ambassadorProfileStore'
+import { deleteField } from 'firebase/firestore'
 import {
   sendAmbassadorPointsUpdateEmail,
   sendAmbassadorRemovedEmail, sendAmbassadorUpdatedEmail,
@@ -241,7 +243,9 @@ export default function AdminAmbassadors() {
       if (validAppointment(form.appointmentCategory,form.rank)) Object.assign(payload,{ appointmentRole:form.rank,role:form.rank,rankMigrated:true })
       if (modal === 'add') {
         Object.assign(payload, newAmbassadorIssuanceState())
-        await ambassadorsService.add(payload)
+        const {email,phone,cnic,...publicPayload}=payload
+        const newId=await ambassadorsService.add(publicPayload)
+        await setPrivateProfile(newId,{email,phone,cnic})
         if (payload.email) {
           studentsDbService.upsertFromAmbassador({
             email: payload.email, name: payload.name, phone: payload.phone,
@@ -251,10 +255,9 @@ export default function AdminAmbassadors() {
       } else {
         delete payload.cardImageUrl
         const contact = {email:payload.email,phone:payload.phone,cnic:payload.cnic}
-        if(privateContact){
-          await updateApprovedDraftContact(privateContact.id,editId,contact)
-          delete payload.email; delete payload.phone; delete payload.cnic
-        }
+        if(privateContact?.id) await updateApprovedDraftContact(privateContact.id,editId,contact)
+        await setPrivateProfile(editId,contact)
+        payload.email=deleteField(); payload.phone=deleteField(); payload.cnic=deleteField()
         await ambassadorsService.update(editId, payload)
         Object.assign(payload,contact)
         if (payload.email) {
@@ -280,8 +283,9 @@ export default function AdminAmbassadors() {
     if (!await confirmDialog('Remove ambassador?')) return
     const row = data.find(d => d.id === id)
     try {
+      const email=(await getApprovedDraftContact(id))?.email||row?.email
       await ambassadorsService.delete(id)
-      if (row?.email) sendAmbassadorRemovedEmail({ name: row.name, email: row.email }).catch(() => {})
+      if (email) sendAmbassadorRemovedEmail({ name: row.name, email }).catch(() => {})
     } catch (e) { toast.error('Error: ' + e.message) }
   }
 
