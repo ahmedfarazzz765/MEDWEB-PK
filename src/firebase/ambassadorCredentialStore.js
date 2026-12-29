@@ -7,6 +7,8 @@ import { makeAmbassadorCard } from '../lib/ambassadorCard'
 
 const publicRef = id => doc(db,'ambassadors',id)
 const credentialRef = (id,kind) => doc(db,'ambassadorCredentials',id,'documents',kind)
+// Firestore reserves document IDs matching __.*__. Use an ordinary ID for the shared template.
+const SHARED_TEMPLATE_ROLE = 'shared-default-template'
 const templateRef = role => doc(db,'ambassadorLetterTemplates',encodeURIComponent(role))
 export async function getRoleLetterTemplate(role) {
   const s = await getDoc(templateRef(role))
@@ -16,16 +18,16 @@ export function saveRoleLetterTemplate(role,config) {
   return setDoc(templateRef(role),{role,config,updatedAt:serverTimestamp()})
 }
 export async function getSharedLetterTemplate() {
-  return await getRoleLetterTemplate('__shared__') || (await settingsService.get())?.ambassadorLetter || null
+  return await getRoleLetterTemplate(SHARED_TEMPLATE_ROLE) || (await settingsService.get())?.ambassadorLetter || null
 }
-export const saveSharedLetterTemplate = config => saveRoleLetterTemplate('__shared__',config)
+export const saveSharedLetterTemplate = config => saveRoleLetterTemplate(SHARED_TEMPLATE_ROLE,config)
 export async function migrateSharedLetterTemplate() {
   const siteRef=doc(db,'settings','site')
-  const sharedRef=templateRef('__shared__')
+  const sharedRef=templateRef(SHARED_TEMPLATE_ROLE)
   await runTransaction(db,async tx=>{
     const [site,shared]=await Promise.all([tx.get(siteRef),tx.get(sharedRef)])
     const old=site.data()?.ambassadorLetter
-    if(old&&!shared.exists())tx.set(sharedRef,{role:'__shared__',config:old,updatedAt:serverTimestamp()})
+    if(old&&!shared.exists())tx.set(sharedRef,{role:SHARED_TEMPLATE_ROLE,config:old,updatedAt:serverTimestamp()})
     if(old)tx.update(siteRef,{ambassadorLetter:deleteField(),updatedAt:serverTimestamp()})
   })
   // Remove the legacy global template from the previously published site cache too.
