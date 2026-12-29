@@ -2,6 +2,7 @@ import AdminAmbassadorDrafts from './AdminAmbassadorDrafts'
 import AmbassadorMailComposer from '../components/AmbassadorMailComposer'
 import AmbassadorDirectory from '../components/AmbassadorDirectory'
 import AmbassadorManageDrawer from '../components/AmbassadorManageDrawer'
+import AmbassadorBulkManage from '../components/AmbassadorBulkManage'
 import { useState, useEffect, useCallback } from 'react'
 import { Megaphone, Users, Trophy, MapPin, Star, Linkedin, Instagram, Facebook, MessageCircle, Mail } from 'lucide-react'
 import Modal       from '../components/Modal'
@@ -98,6 +99,8 @@ export default function AdminAmbassadors() {
   const confirmDialog = useConfirm()
   const [section, setSection] = useState('directory')
   const [manageId,setManageId]=useState(null)
+  const [bulkIds,setBulkIds]=useState(null)
+  const closeBulk=useCallback(()=>setBulkIds(null),[])
   const [mailSelection,setMailSelection]=useState(null)
   const closeManage=useCallback(()=>setManageId(null),[])
   const composeMail=ids=>{setMailSelection({ids});setSection('mail');closeManage()}
@@ -316,8 +319,9 @@ export default function AdminAmbassadors() {
         {[['directory','Ambassadors'],['drafts','Approval drafts'],['mail','Custom email'],['settings','Settings'],['order','Public display']].filter(([id])=>id!=='mail'||canWrite).map(([id,label])=><button type="button" key={id} onClick={()=>setSection(id)} aria-current={section===id?'page':undefined} className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${section===id?'bg-[#1655c3] text-white':'admin-text bg-[var(--admin-bg)] border admin-border'}`}>{label}</button>)}
       </nav>
       <div hidden={section!=='directory'}>
-        <AmbassadorDirectory rows={data} loading={loading} canWrite={canWrite} onManage={setManageId} onMail={composeMail}/>
+        <AmbassadorDirectory rows={data} loading={loading} canWrite={canWrite} onManage={setManageId} onManageSelected={setBulkIds}/>
       </div>
+      {bulkIds&&canWrite&&<AmbassadorBulkManage ids={bulkIds} rows={data} onClose={closeBulk}/>}
       {manageId&&data.find(r=>r.id===manageId)&&<AmbassadorManageDrawer row={data.find(r=>r.id===manageId)} canWrite={canWrite} documentBusy={documentBusy} rankThresholds={rankThresholds} onClose={closeManage}
         onEdit={()=>{const row=data.find(r=>r.id===manageId);closeManage();openEdit(row)}}
         onLogin={()=>{setLoginFor(data.find(r=>r.id===manageId));closeManage()}}
