@@ -96,8 +96,8 @@ export default function HomePage() {
       {v.courses && <Suspense fallback={null}><CoursesHighlight /></Suspense>}
       {v.whyMedweb && <Suspense fallback={null}><WhyMedweb /></Suspense>}
       {v.testimonials && <Suspense fallback={null}><Testimonials /></Suspense>}
-      {v.team && <Suspense fallback={null}><Team /></Suspense>}
-      {v.advisoryBoard && <Suspense fallback={null}><AdvisoryBoard /></Suspense>}
+      {v.team && <Suspense fallback={null}><Team includeAdvisory={v.advisoryBoard} /></Suspense>}
+      {v.advisoryBoard && !v.team && <Suspense fallback={null}><AdvisoryBoard /></Suspense>}
       {/* MEDWEB 2027 Ambassador Programme promo — unrelated to, and placed
           just above, the older Ambassadors referral-program section below.
           Self-hides (renders null) whenever there's nothing to announce. */}
