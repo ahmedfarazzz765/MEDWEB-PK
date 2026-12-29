@@ -363,8 +363,8 @@ export default function AdminTeam() {
       </div>
 
       {/* Main Tabs Switcher */}
-      <div className="flex items-center justify-between bg-white p-2 rounded-2xl border border-gray-100 shadow-sm">
-        <div className="flex gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded-2xl border border-gray-100 shadow-sm">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setActiveTab('members')}
             className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
@@ -394,6 +394,7 @@ export default function AdminTeam() {
         )}
       </div>
 
+      <div className="rounded-xl bg-blue-50 border border-blue-100 px-4 py-3 text-sm text-[#1655c3]"><strong>Automatic Core Team directory</strong><p className="text-xs text-slate-600 mt-1">Approved active ambassadors and advisory profiles are displayed automatically in their assigned categories. No duplicate Team member entry is needed. Use Team Category Cards to customize covers or add manual categories.</p><a href="/team" target="_blank" rel="noopener noreferrer" className="text-xs font-bold inline-block mt-2">Open public directory →</a></div>
       {/* ─── TAB 1: MEMBERS MANAGEMENT ─── */}
       {activeTab === 'members' && (
         <div className="space-y-6">
