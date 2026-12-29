@@ -70,6 +70,7 @@ const AdminPreview = import.meta.env.DEV ? lazy(() => import('./admin/AdminPrevi
 const AmbassadorAcceptInvite  = lazy(() => import('./pages/AmbassadorAcceptInvite'))
 const AmbassadorLogin         = lazy(() => import('./pages/AmbassadorLogin'))
 const AmbassadorDashboard     = lazy(() => import('./pages/AmbassadorDashboard'))
+const AdminAmbassadorDashboardPreview = lazy(() => import('./admin/pages/AdminAmbassadorDashboardPreview'))
 const RequireAmbassadorAuth   = lazy(() => import('./ambassador/RequireAmbassadorAuth'))
 const ComingSoonPage          = lazy(() => import('./ambassador/ComingSoonPage'))
 const AmbassadorAccountPage   = lazy(() => import('./ambassador/AmbassadorAccountPage'))
@@ -152,6 +153,7 @@ function App() {
         <Route path="/admin/login"            element={<AdminLogin />} />
         <Route path="/admin"                  element={<RequireAuth><AdminPanel /></RequireAuth>} />
         {import.meta.env.DEV && <Route path="/admin/__preview" element={<AdminPreview />} />}
+        <Route path="/admin/ambassador-preview/:id" element={<RequireAuth><AdminAmbassadorDashboardPreview /></RequireAuth>} />
         <Route path="/admin/*"                element={<RequireAuth><AdminPanel /></RequireAuth>} />
         {/* MEDWEB 2027 Ambassador Programme (docs/ambassador-spec.md) — new
             application wizard, unrelated to the referral-program routes

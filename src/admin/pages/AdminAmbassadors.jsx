@@ -94,7 +94,7 @@ function StarPicker({ value, onChange }) {
 }
 
 export default function AdminAmbassadors() {
-  const { canWrite } = useAdminPermissions()
+  const { canWrite, isSuperAdmin } = useAdminPermissions()
   const toast = useToast()
   const confirmDialog = useConfirm()
   const [section, setSection] = useState('directory')
@@ -322,7 +322,7 @@ export default function AdminAmbassadors() {
         <AmbassadorDirectory rows={data} loading={loading} canWrite={canWrite} onManage={setManageId} onManageSelected={setBulkIds}/>
       </div>
       {bulkIds&&canWrite&&<AmbassadorBulkManage ids={bulkIds} rows={data} onClose={closeBulk}/>}
-      {manageId&&data.find(r=>r.id===manageId)&&<AmbassadorManageDrawer row={data.find(r=>r.id===manageId)} canWrite={canWrite} documentBusy={documentBusy} rankThresholds={rankThresholds} onClose={closeManage}
+      {manageId&&data.find(r=>r.id===manageId)&&<AmbassadorManageDrawer row={data.find(r=>r.id===manageId)} canWrite={canWrite} canPreview={isSuperAdmin} documentBusy={documentBusy} rankThresholds={rankThresholds} onClose={closeManage}
         onEdit={()=>{const row=data.find(r=>r.id===manageId);closeManage();openEdit(row)}}
         onLogin={()=>{setLoginFor(data.find(r=>r.id===manageId));closeManage()}}
         onReferrals={()=>{openReferrals(data.find(r=>r.id===manageId));closeManage()}}
