@@ -7,6 +7,7 @@ import SectionHeading from '../components/SectionHeading'
 import ProfileMarquee from '../components/ProfileMarquee'
 import ShowcasePortrait, { ProfileRing, ShowcaseLink } from '../components/ShowcasePortrait'
 import { groupTeamProfiles } from '../lib/teamShowcase'
+import { teamProfileUrl, coreCategoryUrl } from '../lib/coreTeamDirectory'
 import CardRowSkeleton from '../components/CardRowSkeleton'
 import BrandWatermark from '../components/BrandWatermark'
 import CoverImage from '../components/CoverImage'
@@ -144,13 +145,13 @@ export function WhyMedwebCategoryCard({ category, memberCount, onSelect }) {
   const Icon = ICONS[category.icon] || Users
 
   return (
-    <div
-      onClick={() => onSelect(category.name)}
-      className="bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col justify-between cursor-pointer group h-full w-[260px] sm:w-[300px] shrink-0 text-left border border-gray-100"
+    <button type="button"
+      onClick={() => onSelect(category.id || category.name)}
+      className="bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col justify-between cursor-pointer group h-full w-full max-w-[300px] text-left border border-gray-100 focus-visible:ring-2 focus-visible:ring-[#1655c3]"
     >
       {/* Thumbnail Header — fixed pixel height (not aspect-ratio) so every
           card's thumbnail is identically sized no matter the source image */}
-      <div className="relative h-[146px] sm:h-[169px] shrink-0 overflow-hidden" style={{ background: accent.bg }}>
+      <div className="relative h-24 sm:h-[169px] shrink-0 overflow-hidden w-full" style={{ background: accent.bg }}>
         {category.imageUrl ? (
           <CoverImage
             src={category.imageUrl}
@@ -158,13 +159,14 @@ export function WhyMedwebCategoryCard({ category, memberCount, onSelect }) {
             className="w-full h-full group-hover:scale-105 transition-transform duration-300"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <Icon size={36} style={{ color: accent.text }} className="opacity-30" />
+          <div className="w-full h-full flex items-center justify-center text-white relative overflow-hidden" style={{background:'linear-gradient(125deg,#0a1b3d 0%,#1655c3 73%,#64ac37 73%)'}}>
+            <img src={logo} alt="" className="absolute w-24 h-24 opacity-10 -right-3 -bottom-2 object-contain"/>
+            <Icon size={46} strokeWidth={1.6} />
           </div>
         )}
       </div>
 
-      <div className="px-5 pb-5 flex-1 flex flex-col justify-between">
+      <div className="px-3 sm:px-5 pb-3 sm:pb-5 flex-1 flex flex-col justify-between w-full">
         <div>
           {/* Overlapping Icon Badge */}
           <div
@@ -175,7 +177,7 @@ export function WhyMedwebCategoryCard({ category, memberCount, onSelect }) {
           </div>
 
           {/* Dual-Color Title */}
-          <h3 className="font-black text-base leading-tight mb-1.5">
+          <h3 className="font-black text-sm sm:text-base leading-tight mb-1.5">
             <span className="text-[#0f172a]">{line1} </span>
             <span style={{ color: accent.text }}>{line2}</span>
           </h3>
@@ -196,16 +198,16 @@ export function WhyMedwebCategoryCard({ category, memberCount, onSelect }) {
           <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
         </div>
       </div>
-    </div>
+    </button>
   )
 }
 
 // ─── HOMEPAGE "OUR TEAM" SECTION ───────────────────────────────────────────
 function teamUrl(member) {
-  return member.source === 'advisory' ? '/advisory-board' : '/team?category='+encodeURIComponent(member.category || 'Chief Executive')
+  return teamProfileUrl(member)
 }
 function TeamPortrait({member,duplicate}) {
-  return <ShowcasePortrait member={member} role={member.role} detail={member.qualification} to={teamUrl(member)} linkLabel={member.source==='advisory'?'View Board':'See Members'} duplicate={duplicate}/>
+  return <ShowcasePortrait member={member} role={member.role} detail={member.qualification} to={teamUrl(member)} linkLabel="View Profile" duplicate={duplicate}/>
 }
 
 export default function Team({includeAdvisory=true}) {
@@ -219,10 +221,10 @@ export default function Team({includeAdvisory=true}) {
       <SectionHeading word1={h.teamHeading1} word2={h.teamHeading2} subtitle={h.teamSubtitle} className="mb-4"/>
       <div className="text-center mb-4 sm:mb-6"><Link to="/team" className="inline-flex items-center gap-2 text-[#1655c3] font-semibold text-sm hover:gap-3 transition-all duration-200">See All Categories <ArrowRight size={15}/></Link></div>
       {loading?<CardRowSkeleton count={3} cardWidth={160} cardHeight={170}/>:<>
-        {executives.length>0&&<div className="mb-5 sm:mb-7"><h3 className="profile-section-title">Executive Leadership</h3><ProfileMarquee items={executives} label="Executive leadership profiles" renderItem={(member,duplicate)=><TeamPortrait member={member} duplicate={duplicate}/>}/></div>}
-        {(chief||advisors.length>0)&&<div id="advisory" className="mb-5 sm:mb-6"><h3 className="profile-section-title">Advisory Board</h3>
+        {executives.length>0&&<div className="mb-5 sm:mb-7"><h3 className="profile-section-title">Executive Leadership</h3><div className="text-center mb-1"><Link className="text-xs font-semibold text-[#1655c3]" to={coreCategoryUrl('executive')}>See All <ArrowRight className="inline" size={12}/></Link></div><ProfileMarquee items={executives} label="Executive leadership profiles" renderItem={(member,duplicate)=><TeamPortrait member={member} duplicate={duplicate}/>}/></div>}
+        {(chief||advisors.length>0)&&<div id="advisory" className="mb-5 sm:mb-6"><h3 className="profile-section-title">Advisory Board</h3><div className="text-center mb-1"><Link className="text-xs font-semibold text-[#1655c3]" to={coreCategoryUrl('advisory')}>See All <ArrowRight className="inline" size={12}/></Link></div>
           <div className={'profile-chief-layout'+(!advisors.length?' is-solo':'')}>
-            {chief&&<article className="profile-chief"><div className="profile-chief-inner"><ProfileRing member={chief}/><div className="profile-chief-info"><span className="profile-chief-label">{chief.role||'Chief Advisor'}</span><h3>{chief.name}</h3>{chief.qualification&&<p>{chief.qualification}</p>}<ShowcaseLink to={teamUrl(chief)}>{chief.source==='advisory'?'View Board':'See Members'}</ShowcaseLink></div></div></article>}
+            {chief&&<article className="profile-chief"><div className="profile-chief-inner"><ProfileRing member={chief}/><div className="profile-chief-info"><span className="profile-chief-label">{chief.role||'Chief Advisor'}</span><h3>{chief.name}</h3>{chief.qualification&&<p>{chief.qualification}</p>}<ShowcaseLink to={teamUrl(chief)}>View Profile</ShowcaseLink></div></div></article>}
             {advisors.length>0&&<ProfileMarquee items={advisors} label="Advisory board profiles" renderItem={(member,duplicate)=><TeamPortrait member={member} duplicate={duplicate}/>}/>}
           </div>
         </div>}
