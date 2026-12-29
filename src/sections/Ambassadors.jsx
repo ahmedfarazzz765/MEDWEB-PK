@@ -87,9 +87,9 @@ export default function Ambassadors() {
 
   const { site, ambassadors: rawAmbassadors, loading: ambassadorsLoading } = useSiteData()
   // siteData.ambassadors is already Active-only and public-fields-only.
-  const [liveAmbassadors, setLiveAmbassadors] = useState(null)
-  useEffect(() => ambassadorsService.listenActive(setLiveAmbassadors, () => {}), [])
-  const ambassadors = liveAmbassadors ?? (ambassadorsLoading ? null : rawAmbassadors)
+  // Use the same public projection as the Core Team and All Ambassadors pages.
+  // A separate raw collection listener can return an empty or stale snapshot.
+  const ambassadors = ambassadorsLoading ? null : rawAmbassadors
 
   useEffect(() => {
     if (!site) return
@@ -109,9 +109,6 @@ export default function Ambassadors() {
 
   const loading = ambassadors === null
   const empty = ambassadors !== null && ambassadors.length === 0
-
-  // Hide section entirely when confirmed empty
-  if (empty) return null
 
   const { council, community }=splitStudentProfiles(ambassadors || [])
   const cities = !loading && !empty ? new Set(ambassadors.map(a => a.city).filter(Boolean)).size : 0
@@ -142,9 +139,9 @@ export default function Ambassadors() {
           <>
             <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6 sm:mb-8">
               {[
-                { icon:Users,  label:'Active Ambassadors',  value: `${ambassadors.length}+`, color:'#1655c3', bg:'#eff6ff' },
-                { icon:Trophy, label:'Universities Covered', value: `${universities}+`,        color:'#64ac37', bg:'#f0fdf4' },
-                { icon:Star,   label:'Cities Represented',  value: `${cities}+`,               color:'#1655c3', bg:'#eff6ff' },
+                { icon:Users,  label:'Active Ambassadors',  value: `${ambassadors.length}${ambassadors.length ? '+' : ''}`, color:'#1655c3', bg:'#eff6ff' },
+                { icon:Trophy, label:'Universities Covered', value: `${universities}${universities ? '+' : ''}`,        color:'#64ac37', bg:'#f0fdf4' },
+                { icon:Star,   label:'Cities Represented',  value: `${cities}${cities ? '+' : ''}`,               color:'#1655c3', bg:'#eff6ff' },
               ].map(({ icon:Icon, label, value, color, bg }, i) => (
                 <div key={i} className="text-center rounded-xl sm:rounded-2xl p-3 sm:p-5" style={{ background: bg }}>
                   <Icon size={18} style={{ color }} className="mx-auto mb-1.5" />
@@ -154,6 +151,7 @@ export default function Ambassadors() {
               ))}
             </div>
 
+            {empty&&<p className="text-center text-sm text-slate-500">Ambassador profiles will appear here when approved and published.</p>}
             {council.length>0&&<div className="mb-4 sm:mb-6"><h3 className="profile-section-title">Student Leadership Council</h3><AmbassadorShowcase items={council} label="Student leadership council"/></div>}
             {community.length>0&&<div><h3 className="profile-section-title">Student Community</h3><AmbassadorShowcase items={community} label="Student community" compact/></div>}
           </>
