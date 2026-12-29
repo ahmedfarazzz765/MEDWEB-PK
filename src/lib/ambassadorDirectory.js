@@ -17,3 +17,5 @@ export function filterAmbassadorDirectory(rows, filters = directoryFilters) {
   })
 }
 export const directoryMailIds = (rows, selected) => rows.filter(r => r.status === 'Active' && selected.has(r.id)).map(r=>r.id)
+
+export const directorySelectedIds = (rows, selected) => rows.filter(r => selected.has(r.id)).map(r=>r.id)
