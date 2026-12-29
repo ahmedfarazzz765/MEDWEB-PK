@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from 'react'
 import {Link,useSearchParams} from 'react-router-dom'
 import {ArrowLeft,ArrowRight,Linkedin} from 'lucide-react'
 import {useSiteData} from '../hooks/useSiteData'
-import {WhyMedwebCategoryCard} from '../sections/About'
+import {MemberCard,WhyMedwebCategoryCard} from '../sections/About'
 import ShowcasePortrait,{ProfileRing} from '../components/ShowcasePortrait'
 import {buildCoreTeamDirectory,findCoreCategory,findCoreMember,memberKey,teamProfileUrl,coreCategoryUrl} from '../lib/coreTeamDirectory'
 import Navbar from '../components/Navbar'
@@ -58,8 +58,8 @@ export default function TeamListPage(){
        <SectionHeading word1={selected?(selected.name.split(' ').slice(0,-1).join(' ')||selected.name):'Core'} word2={selected?(selected.name.includes(' ')?selected.name.split(' ').at(-1):''):'Team'} subtitle={selected?selected.desc:'Meet the people behind MEDWEB.'} className="mb-6"/>
        {categoryParam?<><div className="flex items-center justify-between gap-3 mb-6 max-w-6xl mx-auto"><Link to="/team" className="inline-flex items-center gap-2 text-sm font-semibold text-[#1655c3]"><ArrowLeft size={16}/> See All Categories</Link>{selected&&<span className="text-sm font-bold text-[#0a1b3d]">{selected.members.length} {selected.members.length===1?'member':'members'}</span>}</div>
          {selected?.applyEnabled&&selected.applyFormId&&<div className="max-w-6xl mx-auto mb-6 rounded-xl p-5 flex items-center justify-between gap-4 flex-wrap bg-[#1655c3] text-white"><p className="text-sm font-semibold">Applications are open for {selected.name}.</p><Link to={'/form/'+encodeURIComponent(selected.applyFormId)} className="inline-flex items-center gap-2 bg-white text-[#1655c3] text-sm font-bold px-4 py-2 rounded-xl">Apply Now <ArrowRight size={15}/></Link></div>}
-         {!selected?.members.length?<SectionEmptyState message="No public members in this category yet."/>:<><div className="core-member-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5 max-w-6xl mx-auto">
-           {selected.members.slice(0,visibleCount).map(member=><div className="rounded-xl border border-blue-100 bg-white p-3 sm:p-4" key={memberKey(member)}><ShowcasePortrait member={member} role={member.role||'Team Member'} detail={member.source==='ambassador'?member.university:member.qualification} to={teamProfileUrl(member)}/></div>)}
+         {!selected?.members.length?<SectionEmptyState message="No public members in this category yet."/>:<><div className="core-member-grid flex flex-wrap justify-center items-stretch gap-3 sm:gap-5 max-w-6xl mx-auto">
+           {selected.members.slice(0,visibleCount).map(member=><div className="w-full min-[400px]:w-[calc(50%-0.75rem)] sm:w-[280px] max-w-[340px] min-w-0" key={memberKey(member)}>{member.source==='ambassador'?<div className="h-full rounded-xl border border-blue-100 bg-white p-3 sm:p-4"><ShowcasePortrait member={member} role={member.role||'Team Member'} detail={member.university} to={teamProfileUrl(member)}/></div>:<MemberCard member={member}/>}</div>)}
          </div>{visibleCount<selected.members.length&&<div className="text-center mt-8"><button className="border-2 border-[#1655c3] text-[#1655c3] font-bold rounded-full px-6 py-3 text-sm" onClick={()=>setVisibleCount(n=>n+PAGE_SIZE)}>Load More ({selected.members.length-visibleCount} remaining)</button></div>}</>}
        </>:categories.length?<div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 max-w-6xl mx-auto justify-items-center">{categories.map(c=><WhyMedwebCategoryCard key={c.id} category={c} memberCount={c.members.length} onSelect={select}/>)}</div>:<SectionEmptyState message="Team profiles will appear here when approved and published."/>}
      </>}
