@@ -12,9 +12,9 @@ const PROJECT = 'medwebadmin'
 // Reviewed original master c1e133b46809c6c2f272514892569e05c8fb179d.
 const BASE_COMMIT = 'c1e133b46809c6c2f272514892569e05c8fb179d'
 const REVIEWED_BASE = '4f1407c5fb587ba0056327a25f5a98c5df41a23e30f1a19a39dbd6d4de6754a3'
-// Exact prior master rules published and verified by successful production run 52271377336.
-// Commit 65c7a807f1fdd64ec176e4c61ae0db51e6262b9a; any other live fingerprint stops deployment.
-const REVIEWED_LIVE_BASE = 'b42f93cae9e6936257c764e4326cb5fbf4aff901006866ee838067f28cdb1910'
+// Live source independently read from Firebase Console and byte-compared to prior master
+// 71da30e809ab094c7fff9970489489ea7debdb6c before portal release. Any other fingerprint stops deployment.
+const REVIEWED_LIVE_BASE = '6d85e96f4af778e408d214f759842bfe10add1c6c38e67fa8d27870c334602a3'
 export const hashRules = text => createHash('sha256').update(text.replace(/\r\n/g, '\n').trim()).digest('hex')
 
 function fingerprint(ruleset) {
