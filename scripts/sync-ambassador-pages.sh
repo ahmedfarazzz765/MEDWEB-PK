@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: sync-ambassador-pages.sh [local-template]
-# Without an argument the template is downloaded from the live website.
+# Without an argument the template is downloaded from the live server over FTP
+# (the CDN answers GitHub runners with 404).
 # Deletion is limited to /public_html/ambassadors, whose only contents are
 # these generated pages.
 set -euo pipefail
@@ -10,7 +11,7 @@ ftp() {
 template="${1:-}"
 if [ -z "$template" ]; then
   template="$(mktemp -d)/spa-template.html"
-  curl -fsS --retry 3 --max-time 60 -o "$template" https://medwebpk.com/spa-template.html
+  ftp "get /public_html/spa-template.html -o $template"
 fi
 node scripts/ambassador-pages.js "$template"
 ftp "mirror -R --delete --verbose --parallel=2 ./ambassador-pages/ambassadors /public_html/ambassadors"
