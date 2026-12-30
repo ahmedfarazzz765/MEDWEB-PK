@@ -10,9 +10,9 @@ import AmbassadorShowcase, { AmbassadorDivider, AmbassadorWatermarks } from './A
 import CardRowSkeleton from '../components/CardRowSkeleton'
 import Skeleton from '../components/Skeleton'
 import CoverImage from '../components/CoverImage'
+import { ShowcaseLink } from '../components/ShowcasePortrait'
 
 export function AmbassadorCard({ a }) {
-  const navigate = useNavigate()
   const [imgError, setImgError] = useState(false)
   const [photo,setPhoto]=useState(a.imageUrl||'')
   useEffect(()=>{setPhoto(a.imageUrl||'');return ambassadorsService.listenOne(a.id,p=>{if(p)setPhoto(p.imageUrl||'')},()=>{})},[a.id,a.imageUrl])
@@ -20,7 +20,10 @@ export function AmbassadorCard({ a }) {
   const showImage = photo && !imgError
   return (
     <div className="bg-white rounded-2xl border border-[#1655c3]/20 shadow-sm hover:shadow-lg transition-all duration-300 p-5 pb-5 flex flex-col items-center text-center h-full relative overflow-hidden">
-      <div aria-hidden="true" className="absolute top-0 inset-x-0 h-24" style={{background:"linear-gradient(125deg,#0A1B3D 0%,#0A1B3D 42%,#1655c3 42%,#1655c3 72%,#fff 72%,#fff 74%,#64ac37 74%)"}} />
+      {/* Same diagonal accent as MemberCard in About.jsx */}
+      <div aria-hidden="true" className="absolute top-0 left-0 right-0 h-2.5 overflow-hidden bg-[#64ac37]">
+        <div className="absolute inset-0 bg-[#1655c3]" style={{ clipPath: 'polygon(45% 0, 100% 0, 100% 100%, 55% 100%)' }} />
+      </div>
       <div className="relative">
       {showImage
         ? <CoverImage src={photo} bias="center 25%" className="w-24 h-24 rounded-full ring-4 ring-white shadow-md border-2 border-[#1655c3]" alt={a.name} onError={() => setImgError(true)} />
@@ -30,12 +33,7 @@ export function AmbassadorCard({ a }) {
       <h3 className="mt-4 text-base font-bold text-[#0A1B3D]">{a.name}</h3>
       <p className="text-xs font-semibold text-[#1655c3] mt-1">{displayAppointmentRole(a)}</p>{a.university&&<p className="text-xs text-gray-500 mt-0.5">{a.university}</p>}
       <div className="h-4 flex-1" />
-      <button
-        onClick={() => navigate(`/ambassadors/${a.id}`)}
-        className="mt-auto w-full text-xs font-semibold py-2.5 rounded-xl bg-[#0A1B3D] text-white hover:bg-[#1655c3] transition-colors"
-      >
-        View Profile
-      </button>
+      <div className="mt-auto"><ShowcaseLink to={`/ambassadors/${a.id}`}>View Profile</ShowcaseLink></div>
     </div>
   )
 }
