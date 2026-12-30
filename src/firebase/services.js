@@ -1,4 +1,5 @@
 import { updateCourseEnrollmentStatus } from './courseReferralLedger'
+import { addPerformancePoint, deletePerformance } from './ambassadorPerformance'
 // ── MEDWEB Firestore Service ──────────────────────────────────────────────────
 // All database operations live here. Import what you need in any page.
 
@@ -189,8 +190,8 @@ function rebuildSiteData() {
       // referralCode/hasLogin (personal/internal, never meant to reach a
       // public read; AmbassadorProfilePage.jsx's own single-doc getOne()
       // is untouched by this and still has the full doc for its own use).
-      .map(({ id, name, university, city, gender, rank, role, appointmentRole, appointmentCategory, ranking, status, students, points, imageUrl, ambCode, degreeProgram, semester, socialLinks, order }) =>
-        ({ id, name, university, city, gender, rank, role, appointmentRole, appointmentCategory, ranking, status, students, points, imageUrl, ambCode, degreeProgram, semester, socialLinks, order }))),
+      .map(({ id, name, university, city, gender, rank, role, appointmentRole, appointmentCategory, status, students, imageUrl, ambCode, degreeProgram, semester, socialLinks, order }) =>
+        ({ id, name, university, city, gender, rank, role, appointmentRole, appointmentCategory, status, students, imageUrl, ambCode, degreeProgram, semester, socialLinks, order }))),
     getAll('testimonials', orderBy('createdAt', 'desc')).then(rows => rows.filter(r => (r.status || 'Approved') === 'Approved')),
     getAll(COLS.team, orderBy('createdAt', 'desc')).then(applyManualOrder),
     getAll('teamCategories', orderBy('createdAt', 'desc')).then(applyManualOrder),
@@ -914,13 +915,14 @@ export const ambassadorsService = {
   getTop: (limitN = 5) => getAll(COLS.ambassadors, orderBy('students', 'desc'), limit(limitN)),
   getOne: id => getOne(COLS.ambassadors, id),
   listenOne: (id, cb, onError) => onSnapshot(ref(COLS.ambassadors, id), snap => cb(snap.exists() ? {id: snap.id, ...snap.data()} : null), onError),
-  add: data => add(COLS.ambassadors, { ...data, students: 0 }).then(id => { triggerSiteDataRebuild(); return id }),
+  add: ({ points, ranking, ...data }) => add(COLS.ambassadors, { ...data, students: 0 }).then(id => { triggerSiteDataRebuild(); return id }),
   // Also used by the public self-claim flow (AmbassadorAcceptInvite.jsx) to
   // stamp authUid/hasLogin/referralCode on an existing doc — none of those
   // fields are in siteData's public whitelist above, so the extra rebuild
   // that triggers is a harmless no-op change, not a real inefficiency.
-  update: (id, data) => update(COLS.ambassadors, id, data).then(() => triggerSiteDataRebuild()),
-  delete: id => remove(COLS.ambassadors, id).then(() => triggerSiteDataRebuild()),
+  // points/ranking live in ambassadorPerformance and never go on this public doc.
+  update: (id, { points, ranking, rating, showPoints, showRating, ...data }) => update(COLS.ambassadors, id, data).then(() => triggerSiteDataRebuild()),
+  delete: id => remove(COLS.ambassadors, id).then(() => { triggerSiteDataRebuild(); return deletePerformance(id) }),
   reorder: items => reorderCollection(COLS.ambassadors, items).then(() => triggerSiteDataRebuild()),
   listen: cb => onSnapshot(
     query(col(COLS.ambassadors), orderBy('createdAt', 'desc')),
@@ -971,7 +973,7 @@ export const ambassadorsService = {
   },
   // +1 point and +1 referred-student count per successful referred
   // registration (see WebinarRegister.jsx's ?ref= handling).
-  addReferralPoint: id => update(COLS.ambassadors, id, { points: increment(1), students: increment(1) }),
+  addReferralPoint: id => update(COLS.ambassadors, id, { students: increment(1) }).then(() => addPerformancePoint(id)),
 }
 
 // ─── AMBASSADOR INVITES (mirrors adminInvitesService — see the comment

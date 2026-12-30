@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import usePerformanceProfile from './usePerformanceProfile'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from '../firebase/config'
 import { ambassadorsService } from '../firebase/services'
@@ -26,6 +27,6 @@ export default function useAmbassador() {
     return () => { generation++; stopProfile(); unsub() }
   }, [])
 
-  return ambassador
+  return usePerformanceProfile(ambassador)
 }
 

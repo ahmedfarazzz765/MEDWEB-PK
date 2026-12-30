@@ -76,9 +76,13 @@ service cloud.firestore {
     }
     match /ambassadors/{id} {
       allow read: if true;
-      allow create: if canWrite() && request.resource.data.get('cardImageUrl', '') == '';
+      // Points and rating are private (ambassadorPerformance); never let them
+      // be written back onto this publicly readable document.
+      allow create: if canWrite() && request.resource.data.get('cardImageUrl', '') == ''
+        && !request.resource.data.keys().hasAny(['points','ranking']);
       allow delete: if canWrite();
-      allow update: if (canWrite() && (request.resource.data.get('cardImageUrl','') == '' || request.resource.data.get('cardImageUrl','') == resource.data.get('cardImageUrl','')))
+      allow update: if (canWrite() && (request.resource.data.get('cardImageUrl','') == '' || request.resource.data.get('cardImageUrl','') == resource.data.get('cardImageUrl',''))
+          && (!request.resource.data.keys().hasAny(['points','ranking']) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['points','ranking'])))
         || (
           isSignedIn() && resource.data.get('authUid','') == request.auth.uid
           && resource.data.status == 'Active' && resource.data.get('hasLogin',false) == true
@@ -132,6 +136,45 @@ service cloud.firestore {
       allow create, delete: if canWrite();
     }
 
+
+    // Points and rating: admins write; the ambassador may only read their own.
+    match /ambassadorPerformance/{id} {
+      allow get: if isAdmin() || activeAmbassadorOwner(id);
+      allow list: if isAdmin();
+      allow create, update: if canWrite()
+        && request.resource.data.keys().hasOnly(['points','rating','showPoints','showRating','updatedAt'])
+        && request.resource.data.points is int
+        && request.resource.data.points >= 0 && request.resource.data.points <= 1000000000
+        && request.resource.data.rating is number
+        && request.resource.data.rating >= 0 && request.resource.data.rating <= 5
+        && request.resource.data.showPoints is bool && request.resource.data.showRating is bool;
+      allow delete: if canWrite();
+    }
+    // Global switches for showing the two metrics on public profiles.
+    match /ambassadorPerformanceConfig/{id} {
+      allow read: if true;
+      allow write: if canWrite() && id == 'global'
+        && request.resource.data.keys().hasOnly(['showPoints','showRating'])
+        && request.resource.data.showPoints is bool && request.resource.data.showRating is bool;
+    }
+    // Public copies. Readable only while the global AND individual switches are on.
+    function metricVisible(id, key) {
+      return get(/databases/$(database)/documents/ambassadorPerformanceConfig/global).data.get(key, false) == true
+        && get(/databases/$(database)/documents/ambassadorPerformance/$(id)).data.get(key, false) == true
+        && get(/databases/$(database)/documents/ambassadors/$(id)).data.get('status','') == 'Active';
+    }
+    match /ambassadorPublicPoints/{id} {
+      allow get: if isAdmin() || metricVisible(id, 'showPoints');
+      allow create, update: if canWrite() && request.resource.data.keys().hasOnly(['value'])
+        && request.resource.data.value == getAfter(/databases/$(database)/documents/ambassadorPerformance/$(id)).data.points;
+      allow delete: if canWrite();
+    }
+    match /ambassadorPublicRating/{id} {
+      allow get: if isAdmin() || metricVisible(id, 'showRating');
+      allow create, update: if canWrite() && request.resource.data.keys().hasOnly(['value'])
+        && request.resource.data.value == getAfter(/databases/$(database)/documents/ambassadorPerformance/$(id)).data.rating;
+      allow delete: if canWrite();
+    }
 
     // Private review drafts; applicant PII stays in ambApplications.
     match /ambassadorDrafts/{id} {

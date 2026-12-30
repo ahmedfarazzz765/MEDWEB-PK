@@ -251,3 +251,39 @@ test('webinar registration queries are owner-scoped and public cannot list or mu
   await assertFails(updateDoc(ref(owner,'webinarRegistrations/portal-example'),{name:'Changed'}))
   await assertSucceeds(getDoc(ref(editor(),'webinarRegistrations/portal-example')))
 })
+
+test('points and rating are private, admin-only to write, and public only when both switches are on', async () => {
+  const path = 'ambassadors/perf-owner', priv = 'ambassadorPerformance/perf-owner'
+  const pub = 'ambassadorPublicPoints/perf-owner', stars = 'ambassadorPublicRating/perf-owner'
+  const owner = db('perf-owner', 'perf@example.test')
+  await env.withSecurityRulesDisabled(async ctx => { await setDoc(ref(ctx.firestore(), path), { name: 'Perf', status: 'Active', hasLogin: true, authUid: 'perf-owner' }) })
+  const value = { points: 120, rating: 4.8, showPoints: true, showRating: false }
+  await assertFails(setDoc(ref(anon(), priv), value))
+  await assertFails(setDoc(ref(owner, priv), value))
+  await assertFails(setDoc(ref(viewer(), priv), value))
+  for (const bad of [{ points: -1 }, { points: 1.5 }, { points: '9' }, { rating: 5.1 }, { rating: -1 }, { showPoints: 'yes' }, { extra: true }]) {
+    await assertFails(setDoc(ref(editor(), priv), { ...value, ...bad }))
+  }
+  const adminDb = editor()
+  const batch = writeBatch(adminDb)
+  batch.set(ref(adminDb, priv), value)
+  batch.set(ref(adminDb, pub), { value: 120 })
+  await assertSucceeds(batch.commit())
+  await assertFails(setDoc(ref(editor(), pub), { value: 999 }))
+  await assertFails(setDoc(ref(owner, pub), { value: 120 }))
+  await assertFails(updateDoc(ref(owner, priv), { points: 1000 }))
+  await assertSucceeds(getDoc(ref(owner, priv)))
+  await assertFails(getDoc(ref(anon(), priv)))
+  await assertFails(getDoc(ref(other(), priv)))
+  await assertFails(getDoc(ref(anon(), pub))) // global switch still off
+  await assertFails(setDoc(ref(viewer(), 'ambassadorPerformanceConfig/global'), { showPoints: true, showRating: true }))
+  await assertFails(setDoc(ref(owner, 'ambassadorPerformanceConfig/global'), { showPoints: true, showRating: true }))
+  await assertSucceeds(setDoc(ref(editor(), 'ambassadorPerformanceConfig/global'), { showPoints: true, showRating: true }))
+  await assertSucceeds(getDoc(ref(anon(), pub)))
+  await assertFails(getDoc(ref(anon(), stars))) // individual rating switch off
+  await assertSucceeds(updateDoc(ref(editor(), priv), { showPoints: false }))
+  await assertFails(getDoc(ref(anon(), pub)))
+  await assertFails(updateDoc(ref(editor(), path), { points: 5 }))
+  await assertFails(setDoc(ref(editor(), 'ambassadors/perf-new'), { name: 'New', ranking: 5 }))
+  await assertSucceeds(updateDoc(ref(editor(), path), { city: 'Lahore' }))
+})

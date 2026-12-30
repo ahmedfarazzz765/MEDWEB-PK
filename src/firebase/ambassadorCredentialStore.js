@@ -4,6 +4,7 @@ import { ambassadorsService, settingsService, siteDataService } from './services
 import { displayAppointmentRole } from '../lib/ambassadorAppointments'
 import { isCardIssued, isLetterIssued, canIssueAmbassadorDocuments } from '../lib/ambassadorDocuments'
 import { makeAmbassadorCard } from '../lib/ambassadorCard'
+import { getPerformance } from './ambassadorPerformance'
 
 const publicRef = id => doc(db,'ambassadors',id)
 const credentialRef = (id,kind) => doc(db,'ambassadorCredentials',id,'documents',kind)
@@ -56,7 +57,8 @@ export async function changeAmbassadorDocument(row,kind,issued) {
     const role=displayAppointmentRole(fresh)
     const config=await getRoleLetterTemplate(role)
     if (!config?.templateUrl || !config?.bodyText || !config?.bodyPos || !config?.datePos) throw new Error('Save a complete letter template for '+role+' in Ambassador Letter Settings first.')
-    payload={config,profile:{...letterFields(fresh),ambCode:code,appointmentRole:role,appointmentDate:now,letterIssued:true},issuedAt:now}
+    const performance=await getPerformance(row.id)
+    payload={config,profile:{...letterFields({...fresh,points:performance?.points??0}),ambCode:code,appointmentRole:role,appointmentDate:now,letterIssued:true},issuedAt:now}
   }
   await runTransaction(db,async tx=>{
     const snap=await tx.get(publicRef(row.id))

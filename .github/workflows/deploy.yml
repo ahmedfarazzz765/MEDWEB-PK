@@ -121,6 +121,10 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: node scripts/seed-ambassador-private-profiles.js
+      - name: Move ambassador points and ratings to private records
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/migrate-ambassador-performance.js
       - name: Deploy to Hostinger via lftp
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}

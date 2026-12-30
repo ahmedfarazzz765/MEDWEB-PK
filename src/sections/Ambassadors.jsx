@@ -11,31 +11,6 @@ import CardRowSkeleton from '../components/CardRowSkeleton'
 import Skeleton from '../components/Skeleton'
 import CoverImage from '../components/CoverImage'
 
-// Returns 0 (no real rating yet) instead of defaulting to 1 star for an
-// ambassador with no ranking and no points — the old fallback showed a
-// fabricated "1 star" for literally everyone until they'd earned enough
-// points to cross the first real threshold, which reads as a real (if
-// low) rating rather than "not rated yet".
-function pointsToStars(points) {
-  const p = Number(points) || 0
-  if (p >= 15000) return 5
-  if (p >= 10000) return 4
-  if (p >= 5000)  return 3
-  if (p >= 1000)  return 2
-  if (p > 0)      return 1
-  return 0
-}
-
-function StarRating({ count }) {
-  return (
-    <div className="flex items-center gap-0.5">
-      {[1, 2, 3, 4, 5].map(n => (
-        <Star key={n} size={14} className={n <= count ? 'text-amber-400 fill-amber-400' : 'text-gray-200 fill-gray-200'} />
-      ))}
-    </div>
-  )
-}
-
 export function AmbassadorCard({ a }) {
   const navigate = useNavigate()
   const [imgError, setImgError] = useState(false)
@@ -43,7 +18,6 @@ export function AmbassadorCard({ a }) {
   useEffect(()=>{setPhoto(a.imageUrl||'');return ambassadorsService.listenOne(a.id,p=>{if(p)setPhoto(p.imageUrl||'')},()=>{})},[a.id,a.imageUrl])
   useEffect(()=>setImgError(false),[photo])
   const showImage = photo && !imgError
-  const stars = a.ranking || pointsToStars(a.points)
   return (
     <div className="bg-white rounded-2xl border border-[#1655c3]/20 shadow-sm hover:shadow-lg transition-all duration-300 p-5 pb-5 flex flex-col items-center text-center h-full relative overflow-hidden">
       <div aria-hidden="true" className="absolute top-0 inset-x-0 h-24" style={{background:"linear-gradient(125deg,#0A1B3D 0%,#0A1B3D 42%,#1655c3 42%,#1655c3 72%,#fff 72%,#fff 74%,#64ac37 74%)"}} />
@@ -55,16 +29,6 @@ export function AmbassadorCard({ a }) {
       </div>
       <h3 className="mt-4 text-base font-bold text-[#0A1B3D]">{a.name}</h3>
       <p className="text-xs font-semibold text-[#1655c3] mt-1">{displayAppointmentRole(a)}</p>{a.university&&<p className="text-xs text-gray-500 mt-0.5">{a.university}</p>}
-      {stars > 0 && (
-        <div className="mt-3">
-          <StarRating count={stars} />
-        </div>
-      )}
-      {a.points > 0 && (
-        <div className="mt-2 text-sm font-black text-[#1655c3]">
-          {Number(a.points).toLocaleString()} <span className="text-xs font-semibold text-gray-400">pts</span>
-        </div>
-      )}
       <div className="h-4 flex-1" />
       <button
         onClick={() => navigate(`/ambassadors/${a.id}`)}

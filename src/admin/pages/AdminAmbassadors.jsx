@@ -3,8 +3,11 @@ import AmbassadorMailComposer from '../components/AmbassadorMailComposer'
 import AmbassadorDirectory from '../components/AmbassadorDirectory'
 import AmbassadorManageDrawer from '../components/AmbassadorManageDrawer'
 import AmbassadorBulkManage from '../components/AmbassadorBulkManage'
-import { useState, useEffect, useCallback } from 'react'
-import { Megaphone, Users, Trophy, MapPin, Star, Linkedin, Instagram, Facebook, MessageCircle, Mail } from 'lucide-react'
+import { AmbassadorPublicMetricsSettings } from '../components/AmbassadorPerformanceSettings'
+import { listenAllPerformance } from '../../firebase/ambassadorPerformance'
+import { mergePerformance } from '../../lib/ambassadorPerformance'
+import { useMemo, useState, useEffect, useCallback } from 'react'
+import { Megaphone, Users, Trophy, MapPin, Linkedin, Instagram, Facebook, MessageCircle, Mail } from 'lucide-react'
 import Modal       from '../components/Modal'
 import FormField, { inputCls } from '../components/FormField'
 import AdminButton from '../components/AdminButton'
@@ -25,7 +28,6 @@ import PhotoCropField from '../../components/PhotoCropField'
 import { setPrivateProfile } from '../../firebase/ambassadorProfileStore'
 import { deleteField } from 'firebase/firestore'
 import {
-  sendAmbassadorPointsUpdateEmail,
   sendAmbassadorRemovedEmail, sendAmbassadorUpdatedEmail,
 } from '../../firebase/email'
 
@@ -37,7 +39,7 @@ import {
 // to echo a national ID number back over email.
 const NOTIFY_FIELD_LABELS = {
   university: 'University', city: 'City', degreeProgram: 'Degree Program',
-  semester: 'Semester', rank: 'Rank', ranking: 'Ranking',
+  semester: 'Semester', rank: 'Rank',
   ambCode: 'Ambassador Code', email: 'Email', phone: 'Phone Number',
 }
 
@@ -74,26 +76,13 @@ const rankBg = {
 
 const emptyForm = () => ({
   name: '', university: '', city: '', gender: '',
-  rank: '', appointmentCategory: 'legacy', status: 'Active', students: 0, points: 0, imageUrl: '', cnic: '',
+  rank: '', appointmentCategory: 'legacy', status: 'Active', students: 0, imageUrl: '', cnic: '',
   email: '', phone: '',
   ambCode: '', appointmentDate: '',
   degreeProgram: '', semester: '',
   socialLinks: { linkedin: '', instagram: '', facebook: '', whatsapp: '' },
-  ranking: 0,
   cardImageUrl: '',
 })
-
-function StarPicker({ value, onChange }) {
-  return (
-    <div className="flex items-center gap-1">
-      {[1, 2, 3, 4, 5].map(n => (
-        <button key={n} type="button" onClick={() => onChange(n === value ? 0 : n)} className="p-0.5">
-          <Star size={22} className={n <= value ? 'text-amber-400 fill-amber-400' : 'text-gray-200 fill-gray-200'} />
-        </button>
-      ))}
-    </div>
-  )
-}
 
 export default function AdminAmbassadors() {
   const { canWrite, isSuperAdmin } = useAdminPermissions()
@@ -106,7 +95,10 @@ export default function AdminAmbassadors() {
   const [mailSelection,setMailSelection]=useState(null)
   const closeManage=useCallback(()=>setManageId(null),[])
   const composeMail=ids=>{setMailSelection({ids});setSection('mail');closeManage()}
-  const [data,    setData]    = useState([])
+  const [profiles,setData]    = useState([])
+  const [performance,setPerformance] = useState({})
+  const data = useMemo(() => profiles.map(a => mergePerformance(a, performance[a.id])), [profiles, performance])
+  useEffect(() => listenAllPerformance(setPerformance, e => toast.error('Could not load points and ratings: ' + e.message)), [])
   const [loading, setLoading] = useState(true)
   const [modal,   setModal]   = useState(false)
   const [form,    setForm]    = useState(emptyForm)
@@ -208,7 +200,7 @@ export default function AdminAmbassadors() {
     setPrivateContact(contact)
     setForm({
       name: row.name, university: row.university, city: row.city, gender: row.gender || '',
-      rank: row.appointmentRole || row.rank || row.role || '', appointmentCategory: row.appointmentCategory || (LEGACY_ROLES.includes(row.rank || row.role) ? 'legacy' : categoryForRole(row.rank || row.role)), status: row.status, students: row.students || 0, points: row.points || 0,
+      rank: row.appointmentRole || row.rank || row.role || '', appointmentCategory: row.appointmentCategory || (LEGACY_ROLES.includes(row.rank || row.role) ? 'legacy' : categoryForRole(row.rank || row.role)), status: row.status, students: row.students || 0,
       imageUrl: row.imageUrl || '', cnic: contact?.cnic ?? row.cnic ?? '',
       email: contact?.email ?? row.email ?? '', phone: contact?.phone ?? row.phone ?? '',
       ambCode: row.ambCode || '', appointmentDate: (row.appointmentDate || '').toString().slice(0,10),
@@ -217,7 +209,6 @@ export default function AdminAmbassadors() {
         linkedin: row.socialLinks?.linkedin || '', instagram: row.socialLinks?.instagram || '',
         facebook: row.socialLinks?.facebook || '', whatsapp: row.socialLinks?.whatsapp || '',
       },
-      ranking: row.ranking || 0,
       cardImageUrl: '',
     })
     setEditId(row.id); setEditOriginal(row); setModal('edit')
@@ -227,7 +218,6 @@ export default function AdminAmbassadors() {
   const setNum = field => e => setForm(prev => ({ ...prev, [field]: parseInt(e.target.value) || 0 }))
   const setImg = url => setForm(prev => ({ ...prev, imageUrl: url }))
   const setSocial = platform => e => setForm(prev => ({ ...prev, socialLinks: { ...prev.socialLinks, [platform]: e.target.value } }))
-  const setRanking = n => setForm(prev => ({ ...prev, ranking: n }))
 
   const handleSave = async () => {
     if (!form.name.trim()) return
@@ -262,13 +252,10 @@ export default function AdminAmbassadors() {
         Object.assign(payload,contact)
         if (payload.email) {
           const becameInactive = payload.status === 'Inactive' && editOriginal?.status !== 'Inactive'
-          const pointsChanged = Number(payload.points) !== Number(editOriginal?.points || 0)
           const otherChanges = diffAmbassadorFields(editOriginal, payload)
 
           if (becameInactive) {
             sendAmbassadorRemovedEmail({ name: payload.name, email: payload.email }).catch(() => {})
-          } else if (pointsChanged) {
-            sendAmbassadorPointsUpdateEmail({ name: payload.name, email: payload.email, points: payload.points }).catch(() => {})
           } else if (otherChanges.length > 0) {
             sendAmbassadorUpdatedEmail({ name: payload.name, email: payload.email, changes: otherChanges }).catch(() => {})
           }
@@ -335,6 +322,7 @@ export default function AdminAmbassadors() {
       <div hidden={section!=='drafts'}><AdminAmbassadorDrafts canWrite={canWrite}/></div>
       {canWrite && <div hidden={section!=='mail'}><AmbassadorMailComposer profiles={data} canWrite={canWrite} selectionRequest={mailSelection}/></div>}
       <div hidden={section!=='settings'} className="space-y-4">
+      <AmbassadorPublicMetricsSettings canWrite={canWrite} />
       {/* Referral Rank Thresholds */}
       <div className="glass-solid p-5">
         <div className="flex items-center justify-between mb-3">
@@ -512,14 +500,7 @@ export default function AdminAmbassadors() {
                 <input className={inputCls} type="number" value={form.students} onChange={setNum('students')} />
               </FormField>
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <FormField label="Points">
-                <input className={inputCls} type="number" value={form.points} onChange={setNum('points')} placeholder="0" />
-              </FormField>
-              <FormField label="Ranking">
-                <StarPicker value={form.ranking} onChange={setRanking} />
-              </FormField>
-            </div>
+            <p className="text-xs text-gray-500">Points and performance rating are edited under Manage → Performance settings.</p>
             <FormField label="Social Links (all optional — leave blank to hide on profile)">
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex items-center gap-2 border border-gray-200 rounded-xl px-3 bg-gray-50 focus-within:border-[#1655c3]">

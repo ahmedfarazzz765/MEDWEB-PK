@@ -86,7 +86,7 @@ export async function activateDraft(id, expectedAppointment) {
       name: app.fullName, university: app.universityName || app.universityOther, degreeProgram: app.department,
       semester: app.semester, gender: app.gender.toLowerCase(), city: app.city, rank, role:rank, appointmentRole:rank,
       appointmentCategory:current.category, applicationCategory:a.data().role || '', rankMigrated:true,
-      status:'Active', points:0, students:0, ranking:0,
+      status:'Active', students:0,
       ambCode:'MW-AMB-'+publicId.replace(/-/g,'').slice(-12).toUpperCase(), imageUrl:app.photoDataUrl, ...newAmbassadorIssuanceState(),
       appointmentDate:new Date().toISOString().slice(0,10),
       createdAt:serverTimestamp(), updatedAt:serverTimestamp(),

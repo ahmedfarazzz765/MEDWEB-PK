@@ -4,12 +4,14 @@ import { ShieldCheck } from 'lucide-react'
 import useAdminPermissions from '../hooks/useAdminPermissions'
 import { ambassadorsService } from '../../firebase/services'
 import { AmbassadorDashboardView } from '../../pages/AmbassadorDashboard'
+import usePerformanceProfile from '../../ambassador/usePerformanceProfile'
 
 export default function AdminAmbassadorDashboardPreview() {
   const { id } = useParams()
   const { loading, isSuperAdmin } = useAdminPermissions()
   const [profile, setProfile] = useState(undefined)
   const [error, setError] = useState(false)
+  const merged = usePerformanceProfile(profile)
   useEffect(() => {
     setProfile(undefined)
     setError(false)
@@ -28,7 +30,7 @@ export default function AdminAmbassadorDashboardPreview() {
     </header>
     {error ? <p role="alert" className="p-8">Could not load this ambassador profile. Refresh to retry.</p> : profile === undefined ? <p className="p-8">Loading dashboard…</p> : !profile ? <p className="p-8">Ambassador not found.</p> : <>
       {(!profile.authUid || profile.status !== 'Active') && <div className="max-w-6xl mx-auto px-4 pt-4 text-sm text-amber-800">This account is {profile.status !== 'Active' ? 'not active' : 'not activated yet'}. This is a preview of the saved profile and dashboard; the student cannot sign in until activation is complete.</div>}
-      <AmbassadorDashboardView key={id} ambassador={profile} preview />
+      <AmbassadorDashboardView key={id} ambassador={merged} preview />
     </>}
   </div>
 }
