@@ -188,6 +188,20 @@ function writeRoute(template, routePath, meta) {
   writeFileSync(join(dir, 'index.html'), injectMeta(template, { ...meta, path: routePath }), 'utf8')
 }
 
+// Without a real file, /ambassadors/:id is served by the 404 fallback.
+function ambassadorMeta(id, a) {
+  const name = String(a.name || 'MEDWEB Ambassador').trim()
+  const role = a.appointmentRole || a.role || a.rank || 'Ambassador'
+  const where = [a.university, a.city].filter(Boolean).join(', ')
+  return {
+    path: `/ambassadors/${id}`,
+    title: `${name} — ${role}`,
+    description: `${name} is a MEDWEB-PK ${role}${where ? ` at ${where}` : ''}.`,
+    // Uploaded photos are often data: URLs, which link previews cannot use.
+    image: /^https:\/\//.test(a.imageUrl || '') ? a.imageUrl : undefined,
+  }
+}
+
 async function getDynamicItems() {
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT
   if (!serviceAccountJson) {
@@ -207,12 +221,13 @@ async function getDynamicItems() {
     if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(serviceAccount) })
     const db = admin.firestore()
 
-    const [webinars, courses, blogPosts, news, announcements] = await Promise.all([
+    const [webinars, courses, blogPosts, news, announcements, ambassadors] = await Promise.all([
       db.collection('webinars').get(),
       db.collection('courses').get(),
       db.collection('blogPosts').where('status', '==', 'Published').get(),
       db.collection('news').where('status', '==', 'Published').get(),
       db.collection('announcements').where('enabled', '==', true).get(),
+      db.collection('ambassadors').where('status', '==', 'Active').get(),
     ])
 
     const items = []
@@ -263,6 +278,7 @@ async function getDynamicItems() {
       if (!a.slug) return
       items.push({ path: `/announcements/${a.slug}`, title: a.title, description: a.shortDescription, image: a.imageUrl })
     })
+    ambassadors.forEach(d => items.push(ambassadorMeta(d.id, d.data())))
     return items
   } catch (e) {
     console.warn(`⚠️  Failed to fetch Firestore data for static-meta pages (${e.message}) — skipping dynamic pages.`)
