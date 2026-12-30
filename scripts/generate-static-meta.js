@@ -114,6 +114,7 @@ const escapeHtml = s => escapeAttr(s)
 // update the matching entry here too.
 const STATIC_PAGES = [
   { path: '/about', title: 'About Us', description: "MEDWEB is Pakistan's premier medical education platform dedicated to pharmacy, biotech, psychology, and allied health sciences students." },
+  { path: '/founder-message', title: "Founder's Message", description: "A message from Dr. Shahroz Abbas, Founder & CEO of MEDWEB-PK, on the mission behind Pakistan's medical education platform." },
   { path: '/contact', title: 'Contact Us', description: "Get in touch with MEDWEB-PK — Pakistan's medical education platform. Reach out for support, partnerships, or questions about our courses and webinars." },
   { path: '/editorial-policy', title: 'Editorial Policy', description: 'How MEDWEB-PK creates, reviews, and maintains the accuracy of its articles and educational content.' },
   { path: '/medical-disclaimer', title: 'Medical Disclaimer', description: "MEDWEB-PK's medical disclaimer — our content is for education only, not medical advice." },
@@ -123,6 +124,7 @@ const STATIC_PAGES = [
   { path: '/team', title: 'Our Team', description: "Meet the team behind MEDWEB-PK, Pakistan's medical education platform." },
   { path: '/speakers', title: 'Speakers', description: 'Expert speakers who have presented at MEDWEB-PK webinars.' },
   { path: '/ambassadors', title: 'Ambassador Program', description: "Meet MEDWEB-PK's nationwide student ambassador network." },
+  { path: '/ambassador', title: 'Ambassador Programme', description: "Apply to MEDWEB-PK's nationwide student Ambassador Programme — leadership, campus, and media roles for healthcare students across Pakistan." },
   { path: '/advisory-board', title: 'Advisory Board', description: "Meet MEDWEB-PK's advisory board of healthcare and education experts." },
   { path: '/blog', title: 'Blog', description: 'Articles and insights from MEDWEB-PK for medical and pharmacy students across Pakistan.' },
   { path: '/events', title: 'Events & News', description: "MEDWEB-PK's conferences, seminars, workshops, medical camps and curated medical news." },

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Mail, Send, Search, History, Eye } from 'lucide-react'
 import RichTextEditor from './RichTextEditor'
 import { useConfirm } from './ConfirmDialog'
-import { WELCOME_BODY, WELCOME_SUBJECT, WELCOME_CAMPAIGN, uniqueRecipients, validAddress } from '../../lib/ambassadorMail'
+import { WELCOME_BODY, WELCOME_SUBJECT, WELCOME_CAMPAIGN, REJECTION_SUBJECT, REJECTION_BODY, REMINDER_SUBJECT, REMINDER_BODY, CERTIFICATE_SUBJECT, CERTIFICATE_BODY, uniqueRecipients, validAddress } from '../../lib/ambassadorMail'
 import { displayAppointmentRole } from '../../lib/ambassadorAppointments'
 import { listMailHistory, resolveMailRecipients, sanitizeMailBody, sendAmbassadorCampaignOne } from '../../firebase/ambassadorMail'
 
@@ -32,6 +32,15 @@ export default function AmbassadorMailComposer({ profiles, canWrite, selectionRe
   function loadWelcome(){
     setTemplate(true);setSubject(WELCOME_SUBJECT);setBody(WELCOME_BODY);setEditorKey(k=>k+1);setResults([])
   }
+  // Reusable drafts (not one-time, so not tied to a fixed dedup campaign
+  // like Welcome) — loads subject/body as an editable starting point and
+  // sends like a normal custom email (fresh campaign id per send).
+  function loadPreset(subj,bod){
+    setTemplate(false);setSubject(subj);setBody(bod);setEditorKey(k=>k+1);setResults([]);customId.current=null
+  }
+  const loadRejection=()=>loadPreset(REJECTION_SUBJECT,REJECTION_BODY)
+  const loadReminder=()=>loadPreset(REMINDER_SUBJECT,REMINDER_BODY)
+  const loadCertificate=()=>loadPreset(CERTIFICATE_SUBJECT,CERTIFICATE_BODY)
   function newMail(){
     setTemplate(false);setSubject('');setBody('');setEditorKey(k=>k+1);setResults([]);customId.current=null
   }
@@ -66,7 +75,13 @@ export default function AmbassadorMailComposer({ profiles, canWrite, selectionRe
         <p className="text-xs admin-text-secondary">Only active, final-approved profiles. {missing} missing/unavailable email(s); {duplicates} duplicate address(es) excluded.</p>
       </div>
       <div className="min-w-0 space-y-3">
-        <div className="flex flex-wrap gap-2"><button className={button} disabled={busy||!canWrite} onClick={loadWelcome}>Use 2027 welcome email</button><button className={button} disabled={busy||!canWrite} onClick={newMail}>New email</button></div>
+        <div className="flex flex-wrap gap-2">
+          <button className={button} disabled={busy||!canWrite} onClick={loadWelcome}>Use 2027 welcome email</button>
+          <button className={button} disabled={busy||!canWrite} onClick={loadRejection}>Use rejection draft</button>
+          <button className={button} disabled={busy||!canWrite} onClick={loadReminder}>Use profile reminder draft</button>
+          <button className={button} disabled={busy||!canWrite} onClick={loadCertificate}>Use certificate-ready draft</button>
+          <button className={button} disabled={busy||!canWrite} onClick={newMail}>New email</button>
+        </div>
         {template&&<p className="text-xs text-blue-700">Welcome campaign is protected against repeat sends to the same address, including after page reload.</p>}
         <label className="block text-sm font-semibold admin-text">Subject<input className="block w-full border admin-border rounded-lg px-3 py-2 mt-1" maxLength={200} value={subject} disabled={busy||!canWrite} onChange={e=>setSubject(e.target.value)}/></label>
         <div className={busy||!canWrite?'pointer-events-none opacity-70':''}><RichTextEditor key={editorKey} value={body} onChange={setBody} folder="medweb/ambassador-email" /></div>

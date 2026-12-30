@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../sections/Footer'
+import SEO from '../components/SEO'
 import useAmbElection from '../hooks/useAmbElection'
 import { AMB_ROLES } from '../constants/ambassadorForms'
 import LaunchCountdown from '../components/ambassador/LaunchCountdown'
@@ -49,6 +50,7 @@ export default function AmbassadorLanding() {
 
   return (
     <div className="font-poppins bg-[#f7f9fc] min-h-screen">
+      <SEO title="Ambassador Programme" description="Apply to MEDWEB-PK's nationwide student Ambassador Programme — leadership, campus, and media roles for healthcare students across Pakistan." path="/ambassador" />
       <Navbar />
 
       <div className="relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #0A1B3D, #123a66)' }}>

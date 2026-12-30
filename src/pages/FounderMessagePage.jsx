@@ -7,6 +7,7 @@ import Navbar from '../components/Navbar'
 import Footer from '../sections/Footer'
 import CoverImage from '../components/CoverImage'
 import founderFallback from '../assets/founder_pic.webp'
+import SEO from '../components/SEO'
 
 const DEFAULT_FULL = `As the founder of MEDWEB-PK, I strongly believe that accessible, evidence-based medical education is the right of every student — not a privilege available to a few. Throughout my academic and professional journey, I observed that thousands of talented medical, pharmacy, and allied health students struggle not because they lack ability, but because they lack proper guidance, structured clinical learning, and opportunities for skill development.
 
@@ -45,6 +46,7 @@ export default function FounderMessagePage() {
 
   return (
     <div className="font-poppins bg-[#f7f9fc] min-h-screen">
+      <SEO title="Founder's Message" description="A message from Dr. Shahroz Abbas, Founder & CEO of MEDWEB-PK, on the mission behind Pakistan's medical education platform." path="/founder-message" />
       <Navbar />
 
       {/* Hero band */}
