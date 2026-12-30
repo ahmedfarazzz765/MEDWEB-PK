@@ -25,6 +25,12 @@ jobs:
           node-version: 20
       - name: Install Dependencies
         run: npm install
+      - name: Deactivate QA email-test ambassador (one-time)
+        # A failure here must not stop the site from being uploaded.
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/deactivate-qa-email-ambassador.js
       - name: Build Project
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
