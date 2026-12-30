@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 
 import { updateCourseEnrollmentStatus } from '../src/firebase/courseReferralLedger.js'
 
@@ -323,4 +323,11 @@ test('email and invite token are private: never on the public doc, claim still w
   await assertFails(updateDoc(ref(owner, priv), { inviteToken: 'other' }))
   await assertFails(updateDoc(ref(owner, path), { email: 'other@example.test' }))
   await assertSucceeds(updateDoc(ref(owner, priv), { phone: '03000000001' }))
+})
+
+test('enrollment markers: new ones must be hashed, old ones stay readable', async () => {
+  const data = { courseId: 'course1', createdAt: serverTimestamp() }
+  await assertSucceeds(setDoc(ref(anon(), 'courseEnrollmentKeys/course1__' + 'a'.repeat(64)), data))
+  await assertFails(setDoc(ref(anon(), 'courseEnrollmentKeys/course1__student@example.test'), data))
+  await assertSucceeds(getDoc(ref(anon(), 'courseEnrollmentKeys/course1__student@example.test')))
 })

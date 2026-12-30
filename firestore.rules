@@ -386,10 +386,12 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow update, delete: if canWrite();
     }
-    // Enrollment duplicate markers (courseId__email) — no personal data beyond the key
+    // Enrollment duplicate markers (courseId__sha256(email)). Older markers that
+    // embed the email stay readable so duplicates are still blocked.
     match /courseEnrollmentKeys/{keyId} {
       allow get: if true;
-      allow create: if request.resource.data.keys().hasOnly(['courseId', 'createdAt']);
+      allow create: if keyId.matches('^[^@]+__[0-9a-f]{64}$')
+                    && request.resource.data.keys().hasOnly(['courseId', 'createdAt']);
       allow list, update, delete: if isAdmin();
     }
     // Course joining links (Google Meet) — admin only

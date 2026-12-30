@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore'
 import { db, auth } from './config'
 import { sha256Hex, normalizeWhatsApp, normalizeEmail } from '../lib/ambCrypto'
+import { courseEnrollmentKeyIds } from './courseEnrollmentKey'
 
 // ─── Collection names ────────────────────────────────────────────────────────
 const COLS = {
@@ -742,16 +743,18 @@ export const courseEnrollmentsService = {
   add: async (courseId, data) => {
     const normEmail = String(data.email || '').trim().toLowerCase()
     // Duplicate block without letting the public read courseEnrollments:
-    // a data-free marker doc `courseEnrollmentKeys/<courseId>__<email>` is
+    // a data-free marker doc `courseEnrollmentKeys/<courseId>__<sha256(email)>` is
     // checked and created in the SAME transaction as the enrollment, so a
     // second submit with the same email + course is rejected atomically.
-    const keyId = `${courseId}__${normEmail.replace(/[^a-z0-9@._+-]/g, '_')}`
+    const { keyId, legacyKeyId } = await courseEnrollmentKeyIds(courseId, normEmail)
     const keyRef = doc(db, 'courseEnrollmentKeys', keyId)
+    const legacyKeyRef = doc(db, 'courseEnrollmentKeys', legacyKeyId)
     const courseRef = doc(db, COLS.courses, courseId)
     const enrollRef = doc(col('courseEnrollments'))
     const enrollmentId = await runTransaction(db, async tx => {
       const keySnap = await tx.get(keyRef)
-      if (keySnap.exists()) throw new Error('This email has already been used to enroll in this course.')
+      const legacyKeySnap = await tx.get(legacyKeyRef)
+      if (keySnap.exists() || legacyKeySnap.exists()) throw new Error('This email has already been used to enroll in this course.')
       const snap = await tx.get(courseRef)
       if (!snap.exists()) throw new Error('Course not found.')
       const course = snap.data()
