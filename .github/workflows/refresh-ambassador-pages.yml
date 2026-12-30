@@ -26,6 +26,17 @@ jobs:
       - run: npm install
       - name: Install lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+      - name: Temporary diagnostics
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          for p in spa-template.html about favicon.png; do
+            echo "::notice::web $p $(curl -s -o /dev/null -w '%{http_code} %header{server} %header{platform}' https://medwebpk.com/$p)"
+          done
+          out=$(lftp -c "set ftp:ssl-allow no; set net:timeout 30; set net:max-retries 2; open -u \"$FTP_USERNAME\",\"$FTP_PASSWORD\" \"$FTP_SERVER\"; pwd; cls -1 /public_html" 2>&1 | grep -vi "$FTP_PASSWORD" | grep -E "spa-template|index.html|about|public_html|ambassadors|rror|ogin" | tr '\n' ' ')
+          echo "::notice::ftp $out"
       - name: Rebuild and sync ambassador pages
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
