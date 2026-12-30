@@ -1,7 +1,10 @@
 User-agent: *
 Allow: /
 Disallow: /admin
-Disallow: /ambassador
+# "$" keeps these from also matching the public /ambassadors pages.
+Disallow: /ambassador$
+Disallow: /ambassador?
+Disallow: /ambassador/
 Disallow: /form
 
 Sitemap: https://medwebpk.com/sitemap.xml
