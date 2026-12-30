@@ -729,7 +729,7 @@ export const ambResultsService = {
 // but their own success screen — the write itself returns the new doc's
 // data straight from this call, never a read of the collection). Only an
 // admin can list/read/approve/reject — same split CERTIFICATE_RULES.md-style
-// reasoning as webinarRegistrations already follows. See CHANGES_ROUND12.md
+// reasoning as webinarRegistrations already follows. See docs/changelog/CHANGES_ROUND12.md
 // for the exact Firestore rule this collection needs (no local rules file
 // exists in this repo — see Prompt 1's note on blogCategories for why).
 export const courseEnrollmentsService = {
@@ -814,7 +814,7 @@ export const courseEnrollmentsService = {
 // would still be sitting in the browser's memory/devtools/Network tab for
 // anyone who looks. Stored as its own doc instead, under a collection this
 // repo's Firestore rules need to lock to admin-only read (see
-// CHANGES_ROUND12.md / the session report for the exact rule) — nothing in
+// docs/changelog/CHANGES_ROUND12.md / the session report for the exact rule) — nothing in
 // the public course-detail code path ever calls `.get()` here.
 export const courseJoiningLinksService = {
   get: courseId => getOne('courseJoiningLinks', courseId),
