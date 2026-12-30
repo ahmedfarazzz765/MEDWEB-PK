@@ -31,14 +31,6 @@ jobs:
       - run: npm install
       - name: Install lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-      - name: Temporary diagnostics
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: |
-          out=$(lftp -c "set ftp:ssl-allow no; set ftp:passive-mode yes; set net:timeout 60; set net:max-retries 3; open -u \"$FTP_USERNAME\",\"$FTP_PASSWORD\" \"$FTP_SERVER\"; cls -l /public_html/spa-template.html; get /public_html/spa-template.html -o /tmp/probe.html" 2>&1 | tr '\n' ' ')
-          echo "::notice::ftp $out local=$(wc -c < /tmp/probe.html 2>/dev/null)"
       - name: Rebuild and sync ambassador pages
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
