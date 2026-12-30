@@ -16,6 +16,11 @@ concurrency:
 
 jobs:
   refresh:
+    # Shared with the other workflow that writes to /public_html/ambassadors,
+    # so their FTP uploads can never overlap.
+    concurrency:
+      group: medweb-ambassador-pages-sync
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

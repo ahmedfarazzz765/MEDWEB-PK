@@ -8,6 +8,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build-and-deploy:
+    # Shared with the other workflow that writes to /public_html/ambassadors,
+    # so their FTP uploads can never overlap.
+    concurrency:
+      group: medweb-ambassador-pages-sync
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
