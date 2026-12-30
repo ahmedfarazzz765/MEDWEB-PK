@@ -74,12 +74,13 @@ async function getDynamicUrls() {
     if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(serviceAccount) })
     const db = admin.firestore()
 
-    const [webinars, courses, blogPosts, news, announcements] = await Promise.all([
+    const [webinars, courses, blogPosts, news, announcements, ambassadors] = await Promise.all([
       db.collection('webinars').get(),
       db.collection('courses').get(),
       db.collection('blogPosts').where('status', '==', 'Published').get(),
       db.collection('news').where('status', '==', 'Published').get(),
       db.collection('announcements').where('enabled', '==', true).get(),
+      db.collection('ambassadors').where('status', '==', 'Active').get(),
     ])
 
     const urls = []
@@ -105,6 +106,9 @@ async function getDynamicUrls() {
     announcements.forEach(d => {
       const a = d.data()
       if (a.slug) urls.push(urlEntry(`/announcements/${a.slug}`, '0.5', lastmodOf(a)))
+    })
+    ambassadors.forEach(d => {
+      urls.push(urlEntry(`/ambassadors/${d.id}`, '0.5', lastmodOf(d.data())))
     })
     return urls
   } catch (e) {
