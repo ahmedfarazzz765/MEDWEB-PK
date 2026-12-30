@@ -27,7 +27,7 @@
 // blog/news/announcement detail pages) rather than failing the build.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { JSDOM } from 'jsdom'
 import createDOMPurify from 'dompurify'
 
@@ -112,7 +112,7 @@ const escapeHtml = s => escapeAttr(s)
 // (src/components/SEO.jsx) — kept in sync by hand since this script can't
 // import JSX. If a page's <SEO title=.../description=.../> props change,
 // update the matching entry here too.
-const STATIC_PAGES = [
+export const STATIC_PAGES = [
   { path: '/about', title: 'About Us', description: "MEDWEB is Pakistan's premier medical education platform dedicated to pharmacy, biotech, psychology, and allied health sciences students." },
   { path: '/founder-message', title: "Founder's Message", description: "A message from Dr. Shahroz Abbas, Founder & CEO of MEDWEB-PK, on the mission behind Pakistan's medical education platform." },
   { path: '/contact', title: 'Contact Us', description: "Get in touch with MEDWEB-PK — Pakistan's medical education platform. Reach out for support, partnerships, or questions about our courses and webinars." },
@@ -152,6 +152,8 @@ function buildBodyHtml({ title, description, articleHtml }) {
   return `<main>${parts.join('\n')}</main>`
 }
 
+export const TEMPLATE_NOINDEX = '<meta name="robots" content="noindex" />'
+
 function injectMeta(template, { title, description, path, image, articleHtml, datePublished }) {
   const fullTitle = `${title} | MEDWEB-PK`
   const canonical = `${SITE_URL}${path}`
@@ -182,14 +184,14 @@ function injectMeta(template, { title, description, path, image, articleHtml, da
   return out
 }
 
-function writeRoute(template, routePath, meta) {
-  const dir = join(DIST, routePath.replace(/^\//, ''))
+export function writeRoute(template, routePath, meta, root = DIST) {
+  const dir = join(root, routePath.replace(/^\//, ''))
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'index.html'), injectMeta(template, { ...meta, path: routePath }), 'utf8')
 }
 
 // Without a real file, /ambassadors/:id is served by the 404 fallback.
-function ambassadorMeta(id, a) {
+export function ambassadorMeta(id, a) {
   const name = String(a.name || 'MEDWEB Ambassador').trim()
   const role = a.appointmentRole || a.role || a.rank || 'Ambassador'
   const where = [a.university, a.city].filter(Boolean).join(', ')
@@ -293,6 +295,9 @@ async function main() {
     return
   }
   const template = readFileSync(indexPath, 'utf8')
+  // Untouched copy of the app shell, so scripts/ambassador-pages.js can
+  // prerender new profiles between deployments from what is actually live.
+  writeFileSync(join(DIST, 'spa-template.html'), template.replace('</head>', `${TEMPLATE_NOINDEX}</head>`), 'utf8')
 
   // The homepage itself: add canonical/Twitter tags (missing from
   // index.html before this round) while keeping its existing title/og
@@ -333,8 +338,11 @@ async function main() {
   console.log(`✓ Generated static meta for ${count} route(s) (${STATIC_PAGES.length} static, ${dynamicItems.length} dynamic) + updated the homepage's own tags.`)
 }
 
-main().catch(e => {
-  // Never fail the whole build over this — the SPA still works fine
-  // without prerendered meta, just with the generic site-wide tags.
-  console.error('Static-meta generation failed unexpectedly (build continues):', e)
-})
+// Only when run directly, so scripts/ambassador-pages.js can import the helpers.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(e => {
+    // Never fail the whole build over this — the SPA still works fine
+    // without prerendered meta, just with the generic site-wide tags.
+    console.error('Static-meta generation failed unexpectedly (build continues):', e)
+  })
+}
