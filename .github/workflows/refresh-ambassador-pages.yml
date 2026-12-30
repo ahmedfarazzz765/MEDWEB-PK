@@ -32,4 +32,11 @@ jobs:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: bash scripts/sync-ambassador-pages.sh
+        # Full logs need a GitHub sign-in; surface the last lines of a failure
+        # as an annotation too (secrets stay masked).
+        run: |
+          set -o pipefail
+          if ! bash scripts/sync-ambassador-pages.sh 2>&1 | tee sync.log; then
+            echo "::error::$(tail -n 4 sync.log | tr '\n' ' ')"
+            exit 1
+          fi
