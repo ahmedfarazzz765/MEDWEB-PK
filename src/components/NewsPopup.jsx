@@ -36,7 +36,7 @@ export default function NewsPopup() {
 
   const handleClick = () => {
     dismiss()
-    navigate(`/news/${item.slug}`)
+    navigate(`/events/${item.slug}`)
   }
 
   if (!item) return null
