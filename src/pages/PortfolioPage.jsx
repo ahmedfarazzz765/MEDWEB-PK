@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { Award, ArrowLeft, Megaphone } from 'lucide-react'
-import { studentsDbService, certificatesService, ambassadorsService } from '../firebase/services'
+import { Award, ArrowLeft } from 'lucide-react'
+import { studentsDbService, certificatesService } from '../firebase/services'
 import Navbar from '../components/Navbar'
 import Footer from '../sections/Footer'
 import CertificateCard from '../components/CertificateCard'
@@ -9,8 +9,8 @@ import LinkedInShareButton from '../components/LinkedInShareButton'
 
 // Public, no-login credential page — the "verified student portfolio".
 // Looked up by portfolioSlug (never by email, phone, or the studentDatabase
-// doc ID directly), and only ever renders name + certificates + ambassador
-// status: no email/phone/CNIC surfaces here even though the underlying
+// doc ID directly), and only ever renders name + certificates:
+// no email/phone/CNIC surfaces here even though the underlying
 // student doc (fetched client-side, same trust model as
 // AmbassadorProfilePage.jsx) technically carries them. Certificates are
 // matched to this student by phone number (see services.js) — the one
@@ -20,7 +20,6 @@ export default function PortfolioPage() {
   const { slug } = useParams()
   const [student, setStudent] = useState(undefined) // undefined = loading, null = not found
   const [certificates, setCertificates] = useState([])
-  const [ambassador, setAmbassador] = useState(null)
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -42,10 +41,8 @@ export default function PortfolioPage() {
         certs = all.filter(c => String(c.email || '').trim().toLowerCase() === s.email)
       }
 
-      const amb = await ambassadorsService.getByEmail(s.email).catch(() => null)
       if (!mounted) return
       setCertificates(certs)
-      setAmbassador(amb)
     }).catch(() => mounted && setStudent(null))
     return () => { mounted = false }
   }, [slug])
@@ -88,11 +85,6 @@ export default function PortfolioPage() {
           </Link>
           <h1 className="text-white font-black text-3xl sm:text-4xl leading-tight">{student.name || 'MEDWEB Student'}</h1>
           <div className="flex items-center gap-3 flex-wrap mt-4">
-            {ambassador && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-white bg-white/20 px-3 py-1 rounded-full">
-                <Megaphone size={12} /> MEDWEB Ambassador{ambassador.rank ? ` · ${ambassador.rank}` : ''}
-              </span>
-            )}
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-white bg-white/20 px-3 py-1 rounded-full">
               <Award size={12} /> {certificates.length} Certificate{certificates.length === 1 ? '' : 's'} Verified
             </span>
@@ -121,23 +113,6 @@ export default function PortfolioPage() {
             )}
           </div>
 
-          {/* Ambassador Activity */}
-          {ambassador && (
-            <div>
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Ambassador Activity</p>
-              <div className="flex items-center gap-3 bg-green-50 border border-green-100 rounded-2xl p-5">
-                <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shrink-0">
-                  <Megaphone size={18} className="text-[#64ac37]" />
-                </div>
-                <div>
-                  <div className="font-bold text-sm text-[#1a1a1a]">
-                    {ambassador.status === 'Active' ? 'Active' : 'Former'} Ambassador{ambassador.rank ? ` — ${ambassador.rank}` : ''}
-                  </div>
-                  {ambassador.university && <div className="text-xs text-gray-500">{ambassador.university}</div>}
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

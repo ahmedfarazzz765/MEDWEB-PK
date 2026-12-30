@@ -64,9 +64,18 @@ service cloud.firestore {
       allow get: if isAdmin() || activeAmbassadorOwner(id);
       allow list: if isAdmin();
       allow create: if canWrite() || (activeAmbassadorOwner(id)
-        && request.resource.data.keys().hasOnly(['phone','cnic','updatedAt']) && validPrivateContact());
+        && request.resource.data.keys().hasOnly(['phone','cnic','updatedAt']) && validPrivateContact())
+        || (claimingNow() && request.resource.data.keys().hasOnly(['inviteToken','updatedAt']));
       allow update: if canWrite() || (activeAmbassadorOwner(id)
-        && onlyFieldsChanged(['phone','cnic','updatedAt']) && validPrivateContact());
+        && onlyFieldsChanged(['phone','cnic','updatedAt']) && validPrivateContact())
+        || (claimingNow() && onlyFieldsChanged(['inviteToken','updatedAt']));
+      // Only as part of the atomic invitation claim.
+      function claimingNow() {
+        return isSignedIn()
+          && get(/databases/$(database)/documents/ambassadors/$(id)).data.get('authUid','') == ''
+          && getAfter(/databases/$(database)/documents/ambassadors/$(id)).data.authUid == request.auth.uid
+          && validClaim(request.resource.data.inviteToken, id);
+      }
       allow delete: if canWrite();
       function validPrivateContact() {
         return request.resource.data.get('phone','') is string && request.resource.data.get('phone','').size() <= 30
@@ -74,15 +83,28 @@ service cloud.firestore {
           && (request.resource.data.get('cnic','') == '' || request.resource.data.get('cnic','').matches('[0-9]{13}|[0-9]{5}-[0-9]{7}-[0-9]'));
       }
     }
+    // The claim transaction records the invite token on the private profile.
+    function claimToken(id) {
+      return getAfter(/databases/$(database)/documents/ambassadorPrivateProfiles/$(id)).data.inviteToken;
+    }
+    // Unclaimed invite for this ambassador and this verified login, claimed now.
+    function validClaim(token, id) {
+      return get(/databases/$(database)/documents/ambassadorInvites/$(token)).data.ambassadorId == id
+        && get(/databases/$(database)/documents/ambassadorInvites/$(token)).data.claimed == false
+        && get(/databases/$(database)/documents/ambassadorInvites/$(token)).data.email == request.auth.token.email.lower()
+        && getAfter(/databases/$(database)/documents/ambassadorInvites/$(token)).data.claimed == true
+        && getAfter(/databases/$(database)/documents/ambassadorInvites/$(token)).data.claimedBy == request.auth.uid;
+    }
     match /ambassadors/{id} {
       allow read: if true;
-      // Points and rating are private (ambassadorPerformance); never let them
-      // be written back onto this publicly readable document.
+      // Points/rating (ambassadorPerformance) and email/inviteToken
+      // (ambassadorPrivateProfiles) are private; never let them be written back
+      // onto this publicly readable document.
       allow create: if canWrite() && request.resource.data.get('cardImageUrl', '') == ''
-        && !request.resource.data.keys().hasAny(['points','ranking']);
+        && !request.resource.data.keys().hasAny(['points','ranking','email','inviteToken']);
       allow delete: if canWrite();
       allow update: if (canWrite() && (request.resource.data.get('cardImageUrl','') == '' || request.resource.data.get('cardImageUrl','') == resource.data.get('cardImageUrl',''))
-          && (!request.resource.data.keys().hasAny(['points','ranking']) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['points','ranking'])))
+          && (!request.resource.data.keys().hasAny(['points','ranking','email','inviteToken']) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['points','ranking','email','inviteToken'])))
         || (
           isSignedIn() && resource.data.get('authUid','') == request.auth.uid
           && resource.data.status == 'Active' && resource.data.get('hasLogin',false) == true
@@ -99,15 +121,10 @@ service cloud.firestore {
         )
         || (
           isSignedIn() &&
-          onlyFieldsChanged(['authUid', 'hasLogin', 'referralCode', 'inviteToken', 'updatedAt']) &&
+          onlyFieldsChanged(['authUid', 'hasLogin', 'referralCode', 'updatedAt']) &&
           resource.data.get('authUid', '') == '' &&
           request.resource.data.authUid == request.auth.uid && request.resource.data.hasLogin == true &&
-          exists(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)) &&
-          get(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.ambassadorId == id &&
-          get(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.claimed == false &&
-          get(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.email == request.auth.token.email.lower() &&
-          getAfter(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.claimed == true &&
-          getAfter(/databases/$(database)/documents/ambassadorInvites/$(request.resource.data.inviteToken)).data.claimedBy == request.auth.uid
+          validClaim(claimToken(id), id)
         );
     }
     // Issued assets and exact issuance snapshots are never readable from a public profile.

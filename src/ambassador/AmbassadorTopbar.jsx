@@ -44,7 +44,7 @@ export default function AmbassadorTopbar({ ambassador, onOpenMobileNav }) {
           <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-1.5 z-40">
             <div className="px-3.5 py-2 border-b border-gray-50">
               <div className="text-sm font-bold text-[#1a1a1a] truncate">{ambassador.name}</div>
-              <div className="text-xs text-gray-400 truncate">{ambassador.email}</div>
+              <div className="text-xs text-gray-400 truncate">{auth.currentUser?.email}</div>
             </div>
             <button onClick={() => signOut(auth)} className="w-full flex items-center gap-2 px-3.5 py-2 text-sm font-semibold text-red-500 hover:bg-red-50 transition-colors">
               <LogOut size={15} /> Sign Out

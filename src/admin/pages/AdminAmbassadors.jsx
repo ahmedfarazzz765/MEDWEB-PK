@@ -211,7 +211,7 @@ export default function AdminAmbassadors() {
       },
       cardImageUrl: '',
     })
-    setEditId(row.id); setEditOriginal(row); setModal('edit')
+    setEditId(row.id); setEditOriginal({ ...row, email: contact?.email || '', phone: contact?.phone || '' }); setModal('edit')
   }
   const closeModal = () => { setModal(false); setEditId(null); setEditOriginal(null) }
   const set    = field => e => setForm(prev => ({ ...prev, [field]: e.target.value }))

@@ -27,7 +27,10 @@ export async function stageApplication(id) {
   })
 }
 export async function syncAmbassadorDrafts() {
-  const [source, existing, currentDrafts] = await Promise.all([getDocs(apps), ambassadorsService.getAll(), getDocs(drafts)])
+  const [source, profiles, contacts, currentDrafts] = await Promise.all([getDocs(apps), ambassadorsService.getAll(), getDocs(collection(db, 'ambassadorPrivateProfiles')), getDocs(drafts)])
+  // Contact details live in the private records, not on the public profile.
+  const contactById = new Map(contacts.docs.map(d => [d.id, d.data()]))
+  const existing = profiles.map(p => ({ ...p, ...contactById.get(p.id) }))
   const existingIds = new Set(currentDrafts.docs.map(d => d.id))
   let staged = 0
   for (const a of source.docs) {

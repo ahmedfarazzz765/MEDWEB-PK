@@ -41,7 +41,7 @@ export default function AmbassadorLoginDetails({row, canWrite, onClose}) {
     || invites?.find(i=>i.claimed && !row.authUid)
   const pending = invites?.find(i=>!i.claimed)
   // Prefer the registered account's original invite, not an edited contact email.
-  const email = (active ? claimed?.email || (!invites?.length ? row.email : '') : pending?.email || draftEmail || row.email) || ''
+  const email = (active ? claimed?.email || (!invites?.length ? draftEmail : '') : pending?.email || draftEmail) || ''
   const inviteUrl = pending && !active ? window.location.origin+'/ambassador/invite/'+pending.id : ''
   async function issue() {
     if(!canWrite || busy || active || !email || row.status!=='Active' || error) return
@@ -53,7 +53,7 @@ export default function AmbassadorLoginDetails({row, canWrite, onClose}) {
       if (!fresh || fresh.hasLogin || fresh.authUid || fresh.status !== 'Active') throw new Error('Account status changed. Close and reopen Login details.')
       const records = await ambassadorInvitesService.listForAmbassador(row.id)
       const existing = records.filter(i=>!i.claimed).sort((a,b)=>millis(b.createdAt)-millis(a.createdAt))[0]
-      const destination = existing?.email || await getApprovedDraftLoginEmail(row.id) || fresh.email
+      const destination = existing?.email || await getApprovedDraftLoginEmail(row.id)
       if(destination !== email) throw new Error('Login email changed. Close and reopen Login details.')
       const token = existing?.id || await ambassadorInvitesService.create({ambassadorId:row.id,name:row.name,email})
       const link = window.location.origin+'/ambassador/invite/'+token

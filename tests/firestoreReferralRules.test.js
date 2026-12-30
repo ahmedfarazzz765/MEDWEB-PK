@@ -81,13 +81,14 @@ test('commission ledger is private to the credited user; only editors can mint o
 test('ambassador invitation must be claimed atomically by the invited email; repeat claim denied', async () => {
   function claim(d, uid) {
     const batch = writeBatch(d)
-    batch.update(ref(d, 'ambassadors/amb1'), { authUid: uid, hasLogin: true, referralCode: 'DEMO', inviteToken: 'ambtoken' })
+    batch.update(ref(d, 'ambassadors/amb1'), { authUid: uid, hasLogin: true, referralCode: 'DEMO' })
+    batch.set(ref(d, 'ambassadorPrivateProfiles/amb1'), { inviteToken: 'ambtoken' }, { merge: true })
     batch.update(ref(d, 'ambassadorInvites/ambtoken'), { claimed: true, claimedBy: uid })
     return batch.commit()
   }
   await assertFails(claim(other(), 'other'))
   const amb = db('amb', 'amb@example.test')
-  await assertFails(updateDoc(ref(amb, 'ambassadors/amb1'), { authUid: 'amb', hasLogin: true, referralCode: 'DEMO', inviteToken: 'ambtoken' }))
+  await assertFails(updateDoc(ref(amb, 'ambassadors/amb1'), { authUid: 'amb', hasLogin: true, referralCode: 'DEMO' }))
   await assertSucceeds(claim(amb, 'amb'))
   await assertFails(claim(amb, 'amb'))
   await assertFails(getDoc(ref(anon(), 'ambassadorInvites/ambtoken')))
@@ -286,4 +287,40 @@ test('points and rating are private, admin-only to write, and public only when b
   await assertFails(updateDoc(ref(editor(), path), { points: 5 }))
   await assertFails(setDoc(ref(editor(), 'ambassadors/perf-new'), { name: 'New', ranking: 5 }))
   await assertSucceeds(updateDoc(ref(editor(), path), { city: 'Lahore' }))
+})
+
+test('email and invite token are private: never on the public doc, claim still works, owner cannot edit them', async () => {
+  const path = 'ambassadors/priv1', priv = 'ambassadorPrivateProfiles/priv1', invite = 'ambassadorInvites/privtoken'
+  await env.withSecurityRulesDisabled(async ctx => {
+    const d = ctx.firestore()
+    await setDoc(ref(d, path), { name: 'Private', status: 'Active', hasLogin: false })
+    await setDoc(ref(d, priv), { email: 'contact@example.test', phone: '03000000000' })
+    await setDoc(ref(d, invite), { ambassadorId: 'priv1', email: 'priv@example.test', claimed: false })
+  })
+  await assertFails(updateDoc(ref(editor(), path), { email: 'leak@example.test' }))
+  await assertFails(updateDoc(ref(editor(), path), { inviteToken: 'leak' }))
+  await assertFails(setDoc(ref(editor(), 'ambassadors/priv2'), { name: 'New', email: 'leak@example.test' }))
+  const claim = (who, { token = 'privtoken', extra = {}, profile = {} } = {}) => {
+    const d = db(who, who + '@example.test'), batch = writeBatch(d)
+    batch.update(ref(d, path), { authUid: who, hasLogin: true, referralCode: 'PRIV', ...profile })
+    batch.set(ref(d, priv), { inviteToken: token, ...extra }, { merge: true })
+    batch.update(ref(d, invite), { claimed: true, claimedBy: who })
+    return batch.commit()
+  }
+  await assertFails(claim('intruder'))
+  await assertFails(claim('priv', { token: 'ambtoken' }))
+  await assertFails(claim('priv', { extra: { email: 'changed@example.test' } }))
+  await assertFails(claim('priv', { profile: { inviteToken: 'privtoken' } }))
+  await assertFails(setDoc(ref(db('priv', 'priv@example.test'), priv), { inviteToken: 'privtoken' }, { merge: true }))
+  await assertSucceeds(claim('priv'))
+  const publicData = (await getDoc(ref(anon(), path))).data()
+  assert.equal('email' in publicData, false)
+  assert.equal('inviteToken' in publicData, false)
+  await assertFails(getDoc(ref(anon(), priv)))
+  const owner = db('priv', 'priv@example.test')
+  assert.equal((await getDoc(ref(owner, priv))).data().email, 'contact@example.test')
+  await assertFails(updateDoc(ref(owner, priv), { email: 'other@example.test' }))
+  await assertFails(updateDoc(ref(owner, priv), { inviteToken: 'other' }))
+  await assertFails(updateDoc(ref(owner, path), { email: 'other@example.test' }))
+  await assertSucceeds(updateDoc(ref(owner, priv), { phone: '03000000001' }))
 })

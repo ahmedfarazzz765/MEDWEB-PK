@@ -915,13 +915,13 @@ export const ambassadorsService = {
   getTop: (limitN = 5) => getAll(COLS.ambassadors, orderBy('students', 'desc'), limit(limitN)),
   getOne: id => getOne(COLS.ambassadors, id),
   listenOne: (id, cb, onError) => onSnapshot(ref(COLS.ambassadors, id), snap => cb(snap.exists() ? {id: snap.id, ...snap.data()} : null), onError),
-  add: ({ points, ranking, ...data }) => add(COLS.ambassadors, { ...data, students: 0 }).then(id => { triggerSiteDataRebuild(); return id }),
+  add: ({ points, ranking, email, inviteToken, ...data }) => add(COLS.ambassadors, { ...data, students: 0 }).then(id => { triggerSiteDataRebuild(); return id }),
   // Also used by the public self-claim flow (AmbassadorAcceptInvite.jsx) to
   // stamp authUid/hasLogin/referralCode on an existing doc — none of those
   // fields are in siteData's public whitelist above, so the extra rebuild
   // that triggers is a harmless no-op change, not a real inefficiency.
-  // points/ranking live in ambassadorPerformance and never go on this public doc.
-  update: (id, { points, ranking, rating, showPoints, showRating, ...data }) => update(COLS.ambassadors, id, data).then(() => triggerSiteDataRebuild()),
+  // Private fields (performance and contact records) never go on this public doc.
+  update: (id, { points, ranking, rating, showPoints, showRating, email, inviteToken, ...data }) => update(COLS.ambassadors, id, data).then(() => triggerSiteDataRebuild()),
   delete: id => remove(COLS.ambassadors, id).then(() => { triggerSiteDataRebuild(); return deletePerformance(id) }),
   reorder: items => reorderCollection(COLS.ambassadors, items).then(() => triggerSiteDataRebuild()),
   listen: cb => onSnapshot(
@@ -930,14 +930,6 @@ export const ambassadorsService = {
     err => console.error("Firebase listen error:", err)
   ),
   // ── Ambassador Login / Referral additions ──
-  // Cross-reference for PortfolioPage.jsx's "Ambassador" badge — same
-  // public-read trust level as getOne/listen, already used unauthenticated
-  // by the public Ambassadors section and AmbassadorProfilePage.jsx.
-  getByEmail: async email => {
-    if (!email) return null
-    const rows = await getAll(COLS.ambassadors, where('email', '==', String(email).trim().toLowerCase()), limit(1))
-    return rows[0] || null
-  },
   getByReferralCode: async code => {
     if (!code) return null
     const rows = await getAll(COLS.ambassadors, where('referralCode', '==', code), limit(1))
@@ -1007,7 +999,9 @@ export const ambassadorInvitesService = {
       const [i,p] = await Promise.all([tx.get(inviteRef), tx.get(profileRef)])
       if (!i.exists() || i.data().claimed || !p.exists() || p.data().authUid || i.data().ambassadorId !== profileRef.id) throw new Error('This invitation is no longer valid.')
       const code = p.data().referralCode || String(p.data().ambCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || crypto.randomUUID().slice(0, 8)
-      tx.update(profileRef, { authUid: user.uid, hasLogin: true, referralCode: code, inviteToken: token, updatedAt: serverTimestamp() })
+      tx.update(profileRef, { authUid: user.uid, hasLogin: true, referralCode: code, updatedAt: serverTimestamp() })
+      // Private record; the security rules read the token from here to verify the claim.
+      tx.set(doc(db, 'ambassadorPrivateProfiles', profileRef.id), { inviteToken: token, updatedAt: serverTimestamp() }, { merge: true })
       tx.update(inviteRef, { claimed: true, claimedAt: serverTimestamp(), claimedBy: user.uid })
     })
   },
