@@ -37,7 +37,7 @@ function Initials({ name }) {
 }
 
 // ─── MEMBER PROFILE CARD (Used on the dedicated /team page) ────────────────
-export function MemberCard({ member }) {
+export function MemberCard({ member, to, showLinkedIn = false }) {
   const [imgError, setImgError] = useState(false)
   const showImage = member.imageUrl && !imgError
   const linkedin = member.linkedinUrl || member.linkedin
@@ -99,33 +99,22 @@ export function MemberCard({ member }) {
             </p>
           )}
 
-          {/* Short Bio / Description / Qualification */}
-          {member.bio && (
-            <p className="mt-3 text-xs text-gray-500 max-w-xs leading-relaxed line-clamp-3 font-normal">
-              {member.bio}
-            </p>
-          )}
         </div>
 
-        {/* LinkedIn Link at Bottom */}
-        <div className="mt-5 pt-3 border-t border-gray-100 w-full flex justify-center">
-          {linkedin ? (
+        {showLinkedIn && linkedin && (
+          <div className="mt-5 pt-3 border-t border-gray-100 w-full flex justify-center">
             <a
               href={linkedin.startsWith('http') ? linkedin : `https://${linkedin}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-[#0a66c2] transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-gray-500 hover:text-[#0a66c2] transition-colors"
             >
               <Linkedin size={14} className="text-[#0a66c2]" />
               <span>LinkedIn</span>
             </a>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-300">
-              <Linkedin size={14} className="text-gray-300" />
-              <span>LinkedIn</span>
-            </span>
-          )}
-        </div>
+          </div>
+        )}
+        {to && <div className="mt-4"><ShowcaseLink to={to}>View Profile</ShowcaseLink></div>}
       </div>
     </div>
   )

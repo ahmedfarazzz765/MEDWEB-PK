@@ -25,14 +25,6 @@ export const WELCOME_CAMPAIGN = 'welcome-2027-v1'
 // so they can be reused for a fresh batch of people at any time without
 // tripping the one-time anti-duplicate protection that only makes sense
 // for the single 2027 welcome send.
-export const REJECTION_SUBJECT = 'Update on Your MEDWEB Ambassador Programme 2027 Application'
-export const REJECTION_BODY = `<p>Dear Applicant,</p>
-<p>Thank you for applying to the MEDWEB Ambassador Programme 2027 and for your interest in representing MEDWEB on your campus.</p>
-<p>This year's applicant pool was highly competitive, and after careful review by our team, we are unable to offer you a position in the current cycle.</p>
-<p>This decision reflects the limited number of available roles and not the quality of your application. We encourage you to stay connected with MEDWEB through our website and official social channels, and to apply again in a future cycle.</p>
-<p>We appreciate the time you invested in applying and wish you continued success in your academic and professional journey.</p>
-<p>Best regards,<br><strong>Aymen Raja</strong><br>Senior Executive Officer (SEO)<br>MEDWEB – Connecting Medical Minds</p>`
-
 export const REMINDER_SUBJECT = 'Action Required: Complete Your MEDWEB Ambassador Profile'
 export const REMINDER_BODY = `<p>Dear Ambassador,</p>
 <p>Congratulations again on your appointment to the MEDWEB Ambassador Programme 2027. Our records show that your profile or supporting documents are still incomplete.</p>
